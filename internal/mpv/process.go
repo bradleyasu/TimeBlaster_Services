@@ -66,6 +66,9 @@ type Supervisor struct {
 	client  *Client
 	cmd     *exec.Cmd
 	started time.Time
+	// restartReq asks the running process to be replaced; see Restart.
+	restartReq chan string
+
 	// restarts counts process starts, which the health endpoint reports: an mpv
 	// that is restarting every ten seconds is a configuration problem worth
 	// seeing without reading the journal.
@@ -87,7 +90,33 @@ func NewSupervisor(opts Options, log *slog.Logger) *Supervisor {
 	if opts.CommandTimeout <= 0 {
 		opts.CommandTimeout = 5 * time.Second
 	}
-	return &Supervisor{opts: opts, log: log.With("mpv", opts.Name)}
+	return &Supervisor{opts: opts, log: log.With("mpv", opts.Name), restartReq: make(chan string, 1)}
+}
+
+// errRestartRequested ends a run that Restart asked to replace.
+var errRestartRequested = errors.New("mpv: restart requested")
+
+// Restart replaces the running mpv with a fresh one, at once and without
+// counting against the crash backoff. OnConnect then restores what was on
+// screen, exactly as after a crash.
+//
+// It exists for the display. mpv opens its video output when a picture first
+// needs one; with no television attached that fails, and mpv carries on with
+// the video turned off -- for as long as that file plays, which for a live
+// channel is forever. A fresh process is the one dependable way to make it
+// look for the display again.
+//
+// It does not wait for the restart. A request made while one is pending is
+// folded into it, and one made while mpv is down is dropped: the start already
+// coming is just as fresh.
+func (s *Supervisor) Restart(reason string) {
+	if !s.Alive() {
+		return
+	}
+	select {
+	case s.restartReq <- reason:
+	default:
+	}
 }
 
 // Run supervises mpv until the context is cancelled. It always returns
@@ -107,6 +136,13 @@ func (s *Supervisor) Run(ctx context.Context) error {
 
 		if ctx.Err() != nil {
 			return ctx.Err()
+		}
+
+		if errors.Is(err, errRestartRequested) {
+			// Asked for, not a crash: start again now, with the backoff reset,
+			// since the process that was replaced was evidently working.
+			backoff = s.opts.MinBackoff
+			continue
 		}
 
 		s.mu.Lock()
@@ -165,6 +201,14 @@ func (s *Supervisor) runOnce(ctx context.Context) error {
 		return err
 	}
 
+	// A request left over from the process before this one is already
+	// satisfied: this one is new. Drained before
+	// the client is published, since Restart asks nothing of a down mpv.
+	select {
+	case <-s.restartReq:
+	default:
+	}
+
 	s.mu.Lock()
 	s.client = client
 	s.lastErr = nil
@@ -190,6 +234,12 @@ func (s *Supervisor) runOnce(ctx context.Context) error {
 	select {
 	case <-ctx.Done():
 		return ctx.Err()
+	case reason := <-s.restartReq:
+		s.log.Info("restarting mpv", "reason", reason)
+		client.Close()
+		_ = cmd.Process.Kill()
+		<-procDone
+		return errRestartRequested
 	case err := <-procDone:
 		client.Close()
 		if err != nil {

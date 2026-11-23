@@ -1,9 +1,12 @@
 package system
 
 import (
+	"context"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func writeConnector(t *testing.T, root, name, status string) {
@@ -74,5 +77,107 @@ func TestALSADeviceForCard(t *testing.T) {
 	}
 	if got := ALSADeviceForCard(""); got != "auto" {
 		t.Errorf("an empty card should fall back to auto, got %q", got)
+	}
+}
+
+func TestHDMIConnected(t *testing.T) {
+	root := t.TempDir()
+	if HDMIConnected(root) {
+		t.Error("no connectors at all should be not connected")
+	}
+	writeConnector(t, root, "card1-HDMI-A-1", "disconnected")
+	writeConnector(t, root, "card1-Writeback-1", "connected")
+	if HDMIConnected(root) {
+		t.Error("only HDMI connectors count")
+	}
+	writeConnector(t, root, "card1-HDMI-A-2", "connected")
+	if !HDMIConnected(root) {
+		t.Error("the second port is connected")
+	}
+}
+
+// pollHDMI advances the fake clock through one poll of WatchHDMI and gives it a
+// moment to act on what it read.
+func pollHDMI(t *testing.T, clock *FakeClock, interval time.Duration) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for clock.Waiters() == 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("the watcher never waited for its next poll")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	clock.Advance(interval)
+	for clock.Waiters() == 0 && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+}
+
+func TestWatchHDMIAnnouncesEachArrivalOnce(t *testing.T) {
+	root := t.TempDir()
+	writeConnector(t, root, "card1-HDMI-A-1", "disconnected")
+	clock := NewFakeClock(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
+	const every = 2 * time.Second
+
+	var calls atomic.Int32
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- WatchHDMI(ctx, clock, root, every, func() { calls.Add(1) }) }()
+
+	expect := func(step string, want int32) {
+		t.Helper()
+		if got := calls.Load(); got != want {
+			t.Fatalf("%s: %d connections announced, want %d", step, got, want)
+		}
+	}
+
+	pollHDMI(t, clock, every)
+	expect("still unplugged", 0)
+
+	writeConnector(t, root, "card1-HDMI-A-1", "connected")
+	pollHDMI(t, clock, every)
+	expect("first sight of a television", 0)
+
+	// A flicker while it powers up starts the count again.
+	writeConnector(t, root, "card1-HDMI-A-1", "disconnected")
+	pollHDMI(t, clock, every)
+	writeConnector(t, root, "card1-HDMI-A-1", "connected")
+	pollHDMI(t, clock, every)
+	expect("after a flicker", 0)
+
+	pollHDMI(t, clock, every)
+	expect("seen twice running", 1)
+	pollHDMI(t, clock, every)
+	pollHDMI(t, clock, every)
+	expect("staying connected", 1)
+
+	writeConnector(t, root, "card1-HDMI-A-1", "disconnected")
+	pollHDMI(t, clock, every)
+	writeConnector(t, root, "card1-HDMI-A-1", "connected")
+	pollHDMI(t, clock, every)
+	pollHDMI(t, clock, every)
+	expect("switched off and on again", 2)
+
+	cancel()
+	if err := <-done; err != context.Canceled {
+		t.Errorf("WatchHDMI returned %v, want context.Canceled", err)
+	}
+}
+
+func TestWatchHDMITakesWhatIsAttachedAtStartAsGiven(t *testing.T) {
+	root := t.TempDir()
+	writeConnector(t, root, "card1-HDMI-A-1", "connected")
+	clock := NewFakeClock(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
+
+	var calls atomic.Int32
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() { _ = WatchHDMI(ctx, clock, root, time.Second, func() { calls.Add(1) }) }()
+
+	for range 4 {
+		pollHDMI(t, clock, time.Second)
+	}
+	if got := calls.Load(); got != 0 {
+		t.Errorf("a television already attached at start was announced %d times", got)
 	}
 }

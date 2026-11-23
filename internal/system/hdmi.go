@@ -1,10 +1,12 @@
 package system
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 )
 
 // DefaultDRMRoot is where the kernel exposes display connectors.
@@ -49,6 +51,63 @@ func ConnectedHDMICard(drmRoot string) string {
 		}
 	}
 	return HDMICards[0]
+}
+
+// HDMIConnected reports whether anything is plugged into either HDMI port --
+// and switched on, since most televisions drop the hotplug line when they are
+// turned off.
+func HDMIConnected(drmRoot string) bool {
+	if drmRoot == "" {
+		drmRoot = DefaultDRMRoot
+	}
+	matches, _ := filepath.Glob(filepath.Join(drmRoot, "*-HDMI-A-*"))
+	for _, dir := range matches {
+		status, err := os.ReadFile(filepath.Join(dir, "status"))
+		if err == nil && strings.TrimSpace(string(status)) == "connected" {
+			return true
+		}
+	}
+	return false
+}
+
+// WatchHDMI calls onConnect each time a television appears on HDMI -- plugged
+// in, or switched on -- having been absent. It polls every interval until ctx
+// is cancelled, and always returns ctx.Err().
+//
+// A connection must be seen on two polls running before it counts, so a
+// television that flickers its hotplug line while it powers up is one
+// connection rather than several. Whatever is attached when watching starts is
+// taken as the starting point, not announced.
+//
+// Polling rather than listening for udev events: a read of a sysfs file every
+// few seconds costs nothing, needs no netlink socket, and cannot miss an event
+// that arrived while nothing was listening.
+func WatchHDMI(ctx context.Context, clock Clock, drmRoot string, interval time.Duration, onConnect func()) error {
+	connected := HDMIConnected(drmRoot)
+	seen := 0 // polls in a row that found a connection, while counted absent
+	for {
+		timer := clock.NewTimer(interval)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return ctx.Err()
+		case <-timer.C():
+		}
+
+		now := HDMIConnected(drmRoot)
+		switch {
+		case !now:
+			connected, seen = false, 0
+		case connected:
+			// Still there; nothing new.
+		default:
+			seen++
+			if seen >= 2 {
+				connected, seen = true, 0
+				onConnect()
+			}
+		}
+	}
 }
 
 // ALSADeviceForCard renders an mpv audio-device string for a card name.

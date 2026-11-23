@@ -576,6 +576,7 @@ func (a *App) registerTasks() {
 	}
 	if a.tvSuper != nil {
 		a.sup.add("tv-player", false, a.tvSuper.Run)
+		a.sup.add("hdmi-watch", false, a.watchHDMI)
 	}
 	if a.media != nil {
 		a.sup.add("channel-refresh", false, a.media.Run)
@@ -749,6 +750,23 @@ func (a *App) runLibraryRefresh(ctx context.Context) error {
 			}
 		}
 	}
+}
+
+// hdmiPollInterval is how often the HDMI ports are checked for a television.
+const hdmiPollInterval = 2 * time.Second
+
+// watchHDMI restarts the television's player whenever a television appears.
+//
+// Started with nothing attached, mpv turns its video off for whatever it is
+// playing and never looks for a display again: plugging the television in, or
+// switching it on, showed a black screen until the channel was changed. A fresh
+// mpv finds the display, and restores the picture and the audio output on its
+// own as it connects.
+func (a *App) watchHDMI(ctx context.Context) error {
+	return system.WatchHDMI(ctx, a.clock, a.cfg.MPV.DRMRoot, hdmiPollInterval, func() {
+		a.log.Info("television connected on HDMI; restarting the player to use it")
+		a.tvSuper.Restart("television connected")
+	})
 }
 
 func (a *App) onPlayerConnect(ctx context.Context, c *mpv.Client) {
