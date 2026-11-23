@@ -129,12 +129,18 @@ func (s *AlarmService) ResolveDevice(ctx context.Context) error {
 	card, err := s.probe.Find(s.cfg.AlarmDevice)
 	if err != nil {
 		s.mu.Lock()
+		// Said loudly once per loss, not on every re-probe while it stays lost.
+		news := s.deviceOK || s.lastProbe.IsZero()
 		s.deviceOK = false
 		s.lastErr = err
 		s.lastProbe = s.clock.Now()
 		s.mu.Unlock()
-		s.log.Error("alarm audio device unavailable; alarms will still fire but may be silent",
-			"selector", s.cfg.AlarmDevice, "error", err)
+		if news {
+			s.log.Error("alarm audio device unavailable; alarms will still fire but may be silent",
+				"selector", s.cfg.AlarmDevice, "error", err)
+		} else {
+			s.log.Debug("alarm audio device still unavailable", "error", err)
+		}
 		return err
 	}
 

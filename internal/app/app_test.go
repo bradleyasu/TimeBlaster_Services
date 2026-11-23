@@ -43,6 +43,9 @@ type harness struct {
 	wifi   *wifi.FakeManager
 	store  storage.Store
 	runner *system.FakeRunner
+	// cardsPath stands in for /proc/asound/cards; rewrite it to plug or
+	// unplug the speaker.
+	cardsPath string
 }
 
 func newHarness(t *testing.T, mutate func(*config.Config)) *harness {
@@ -94,9 +97,10 @@ func newHarness(t *testing.T, mutate func(*config.Config)) *harness {
 			ersatztv.Channel{ID: 3, Number: "3", Name: "Sci-Fi"},
 			ersatztv.Channel{ID: 4, Number: "4", Name: "News"},
 		),
-		audio:  audio.NewFakePlayer(),
-		wifi:   wifi.NewFakeManager(),
-		runner: runner,
+		audio:     audio.NewFakePlayer(),
+		wifi:      wifi.NewFakeManager(),
+		runner:    runner,
+		cardsPath: cardsPath,
 	}
 
 	probe := system.ALSAProbe{CardsPath: cardsPath, Runner: runner}

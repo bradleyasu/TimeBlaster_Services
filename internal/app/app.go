@@ -591,6 +591,7 @@ func (a *App) registerTasks() {
 	a.sup.add("screen", false, a.runScreen)
 	a.sup.add("clock-broadcast", false, a.runClockBroadcast)
 	a.sup.add("sound-library-refresh", false, a.runLibraryRefresh)
+	a.sup.add("speaker-watch", false, a.watchSpeaker)
 	a.sup.add("remote-access", false, a.applyRemoteAccessAtStartup)
 	a.sup.add("wifi-setup-check", false, a.adoptSetupModeAtStartup)
 	a.sup.add("wifi-indicator", false, a.runWiFiIndicator)

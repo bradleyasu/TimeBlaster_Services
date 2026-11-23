@@ -490,3 +490,93 @@ func TestASoundCopiedInSinceTheLastScanCanBeTheDefault(t *testing.T) {
 		t.Error("a missing sound was accepted as the default")
 	}
 }
+
+// setSpeakerPresent plugs the harness's USB speaker in or pulls it out.
+func (h *harness) setSpeakerPresent(t *testing.T, present bool) {
+	t.Helper()
+	cards := " 0 [vc4hdmi0       ]: vc4-hdmi - vc4-hdmi-0\n" +
+		"                      vc4-hdmi-0\n"
+	if present {
+		cards += " 1 [Device         ]: USB-Audio - USB Audio Device\n" +
+			"                      Generic USB Audio Device\n"
+	}
+	if err := os.WriteFile(h.cardsPath, []byte(cards), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// loseSpeakerWhileOnUSB leaves the harness with the audio set to the speaker
+// but the speaker gone -- what a USB controller reset did on the device -- and
+// mpv pointed at HDMI as the fallback.
+func loseSpeakerWhileOnUSB(t *testing.T, h *harness) {
+	t.Helper()
+	ctx := context.Background()
+	h.setSpeakerPresent(t, false)
+	if err := h.app.audio.ResolveDevice(ctx); err == nil {
+		t.Fatal("the speaker should be gone")
+	}
+	cur := h.app.Settings()
+	cur.TVAudioOutput = config.TVAudioSpeaker
+	if _, err := h.app.UpdateSettings(ctx, cur); err != nil {
+		t.Fatal(err)
+	}
+	if last, _ := lastSetProperty(h.player, "audio-device"); !strings.Contains(last, "vc4hdmi") {
+		t.Fatalf("with no speaker the audio should fall back to HDMI, got %q", last)
+	}
+}
+
+func TestChoosingTheSpeakerLooksForItAgain(t *testing.T) {
+	// The speaker was remembered as missing until an alarm played, so turning
+	// the audio knob to USB after it came back still sent the sound to HDMI.
+	h := newHarness(t, nil)
+	ctx := context.Background()
+	loseSpeakerWhileOnUSB(t, h)
+	h.setSpeakerPresent(t, true)
+
+	cur := h.app.Settings()
+	cur.TVAudioOutput = config.TVAudioHDMI
+	if _, err := h.app.UpdateSettings(ctx, cur); err != nil {
+		t.Fatal(err)
+	}
+	cur.TVAudioOutput = config.TVAudioSpeaker
+	if _, err := h.app.UpdateSettings(ctx, cur); err != nil {
+		t.Fatal(err)
+	}
+	if last, _ := lastSetProperty(h.player, "audio-device"); !strings.Contains(last, "CARD=Device") {
+		t.Errorf("the speaker is back but the audio went to %q", last)
+	}
+}
+
+func TestSpeakerReturningTakesTheTelevisionsAudioBack(t *testing.T) {
+	h := newHarness(t, nil)
+	loseSpeakerWhileOnUSB(t, h)
+
+	// Other parts of the app keep timers too; the watcher's is the one more.
+	baseline := h.clock.Waiters()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- h.app.watchSpeaker(ctx) }()
+	defer func() {
+		cancel()
+		<-done
+	}()
+
+	every := h.app.cfg.Audio.DeviceRecheckInterval.Duration
+	// Still missing: a recheck changes nothing.
+	waitFor(t, "the watcher's first wait", func() bool { return h.clock.Waiters() > baseline })
+	h.player.Reset()
+	h.clock.Advance(every)
+	waitFor(t, "the watcher's second wait", func() bool { return h.clock.Waiters() > baseline })
+	if _, ok := lastSetProperty(h.player, "audio-device"); ok {
+		t.Error("the audio was re-routed while the speaker was still missing")
+	}
+
+	h.setSpeakerPresent(t, true)
+	h.clock.Advance(every)
+	waitFor(t, "the audio to return to the speaker", func() bool {
+		last, _ := lastSetProperty(h.player, "audio-device")
+		return strings.Contains(last, "CARD=Device")
+	})
+	// And the playing stream is reloaded, or it keeps its dead output.
+	waitFor(t, "the reload", func() bool { return len(h.player.CallsNamed("loadfile")) > 0 })
+}

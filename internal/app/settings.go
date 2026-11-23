@@ -76,8 +76,14 @@ func (a *App) storedTVAudioOutput() string {
 // order, so a USB speaker plugged in before the HDMI drivers load becomes card
 // 0 and mpv's "auto" follows it. That is how the television's sound ended up
 // coming out of the alarm speaker.
-func (a *App) tvAudioDevice(choice string) string {
+func (a *App) tvAudioDevice(ctx context.Context, choice string) string {
 	if choice == config.TVAudioSpeaker {
+		if a.audio.CardID() == "" {
+			// Look again rather than trust an old answer: the speaker may have
+			// come back since anything last checked, which otherwise happens
+			// only when an alarm plays.
+			_ = a.audio.ResolveDevice(ctx)
+		}
 		if card := a.audio.CardID(); card != "" {
 			return system.ALSADeviceForCard(card)
 		}
@@ -104,7 +110,7 @@ func (a *App) applyTVAudioOutput(ctx context.Context) {
 		return
 	}
 	choice := a.storedTVAudioOutput()
-	device := a.tvAudioDevice(choice)
+	device := a.tvAudioDevice(ctx, choice)
 	if err := a.tvPlayer.SetProperty(ctx, "audio-device", device); err != nil {
 		a.log.Debug("could not set the television's audio device",
 			"output", choice, "device", device, "error", err)
@@ -137,6 +143,44 @@ func (a *App) storedDisplayOn() bool {
 // happened to be using.
 // setTVAudioOutput switches where the television's sound goes, from the app's
 // switch or the audio knob alike, and reports whether anything changed.
+// watchSpeaker brings the television's audio back to the speaker when the
+// speaker comes back.
+//
+// A USB speaker can vanish -- unplugged, or its USB controller resetting --
+// and with the audio knob on USB the television's sound then falls back to
+// HDMI. Nothing else looks for the speaker again until an alarm plays, so
+// without this the sound stayed on HDMI until the knob was turned away and
+// back. It re-probes only while the speaker is missing.
+func (a *App) watchSpeaker(ctx context.Context) error {
+	every := a.cfg.Audio.DeviceRecheckInterval.Duration
+	if every <= 0 {
+		<-ctx.Done()
+		return ctx.Err()
+	}
+	for {
+		timer := a.clock.NewTimer(every)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return ctx.Err()
+		case <-timer.C():
+		}
+		if a.audio.CardID() != "" || a.audio.ResolveDevice(ctx) != nil {
+			continue
+		}
+		a.audioOutMu.Lock()
+		if a.storedTVAudioOutput() == config.TVAudioSpeaker {
+			a.log.Info("the speaker is back; sending the television's audio to it")
+			a.applyTVAudioOutput(ctx)
+			// As for a knob turn: a playing stream keeps the output it opened.
+			if a.screen != nil {
+				a.screen.RestorePlayback()
+			}
+		}
+		a.audioOutMu.Unlock()
+	}
+}
+
 func (a *App) setTVAudioOutput(ctx context.Context, output string) (bool, error) {
 	a.audioOutMu.Lock()
 	defer a.audioOutMu.Unlock()
