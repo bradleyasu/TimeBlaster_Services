@@ -100,19 +100,18 @@ var errRestartRequested = errors.New("mpv: restart requested")
 // counting against the crash backoff. OnConnect then restores what was on
 // screen, exactly as after a crash.
 //
-// It exists for the display. mpv opens its video output when a picture first
-// needs one; with no television attached that fails, and mpv carries on with
-// the video turned off -- for as long as that file plays, which for a live
-// channel is forever. A fresh process is the one dependable way to make it
-// look for the display again.
+// It exists for the display. With no television attached, mpv either quits
+// at start-up -- and the supervisor backs off, up to MaxBackoff -- or, if a
+// file got in first, carries on with its video turned off for as long as that
+// file plays, which for a live channel is forever. A fresh process, started
+// now, is the one dependable way to make it look for the display again.
 //
-// It does not wait for the restart. A request made while one is pending is
-// folded into it, and one made while mpv is down is dropped: the start already
-// coming is just as fresh.
+// It does not wait for the restart, but it guarantees one that begins after
+// the call: a backoff wait is cut short, and a request arriving while mpv is
+// starting replaces that process once it is up, since it may have looked for
+// the display too early. Requests made while one is pending are folded into
+// it.
 func (s *Supervisor) Restart(reason string) {
-	if !s.Alive() {
-		return
-	}
 	select {
 	case s.restartReq <- reason:
 	default:
@@ -158,6 +157,10 @@ func (s *Supervisor) Run(ctx context.Context) error {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
+		case reason := <-s.restartReq:
+			s.log.Info("starting mpv early", "reason", reason)
+			backoff = s.opts.MinBackoff
+			continue
 		case <-time.After(backoff):
 		}
 		backoff = min(backoff*2, s.opts.MaxBackoff)
@@ -199,14 +202,6 @@ func (s *Supervisor) runOnce(ctx context.Context) error {
 		_ = cmd.Process.Kill()
 		_ = cmd.Wait()
 		return err
-	}
-
-	// A request left over from the process before this one is already
-	// satisfied: this one is new. Drained before
-	// the client is published, since Restart asks nothing of a down mpv.
-	select {
-	case <-s.restartReq:
-	default:
 	}
 
 	s.mu.Lock()

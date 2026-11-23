@@ -84,22 +84,51 @@ func TestSupervisorRestartReplacesALiveProcessAtOnce(t *testing.T) {
 		t.Errorf("after one requested restart: %+v, want 2 starts and no error", st)
 	}
 
-	// Requests arriving together are one restart, not a run of them.
-	s.Restart("one")
-	s.Restart("two")
-	waitFor("the second restart", func() bool { return connects.Load() == 3 && s.Alive() })
-	time.Sleep(200 * time.Millisecond)
-	if got := connects.Load(); got != 3 {
-		t.Errorf("two requests together made %d starts in all, want 3", got)
+	// A burst of requests is at most one restart each for the running process
+	// and the one replacing it -- never a loop.
+	for range 5 {
+		s.Restart("burst")
+	}
+	waitFor("the burst's restart", func() bool { return connects.Load() >= 3 && s.Alive() })
+	time.Sleep(300 * time.Millisecond)
+	settled := connects.Load()
+	time.Sleep(300 * time.Millisecond)
+	if got := connects.Load(); got != settled || got > 4 {
+		t.Errorf("a burst of five requests made %d starts in all and was still going: want 3 or 4, then quiet", got)
 	}
 }
 
-func TestSupervisorRestartIgnoredWhileDown(t *testing.T) {
-	s := NewSupervisor(Options{Name: "tv", Binary: "mpv", Socket: "/tmp/nope.sock"}, testLogger())
-	s.Restart("nothing running")
-	select {
-	case <-s.restartReq:
-		t.Error("a restart was queued for an mpv that is not running")
-	default:
+func TestSupervisorRestartCutsACrashBackoffShort(t *testing.T) {
+	// `true` exits at once, like mpv with no display to open.
+	s := NewSupervisor(Options{
+		Name:           "tv",
+		Binary:         "true",
+		Socket:         tempSocket(t),
+		StartupTimeout: 100 * time.Millisecond,
+		MinBackoff:     time.Hour,
+		MaxBackoff:     time.Hour,
+	}, testLogger())
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- s.Run(ctx) }()
+	defer func() {
+		cancel()
+		<-done
+	}()
+
+	deadline := time.Now().Add(5 * time.Second)
+	for s.Status().LastError == "" {
+		if time.Now().After(deadline) {
+			t.Fatal("the first start never failed")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	s.Restart("television connected")
+	for s.Status().Restarts < 2 {
+		if time.Now().After(deadline) {
+			t.Fatal("Restart did not cut the hour-long backoff short")
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
 }
