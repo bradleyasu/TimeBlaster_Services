@@ -102,6 +102,11 @@ type Mode struct {
 	scanned  bool
 	skipped  []string
 	playing  *playback
+	// pending is a channel chosen while the player was down -- at boot, the
+	// knob reports before mpv has connected. RestorePlayback, which runs when
+	// it connects, starts it; without this the screen stayed on the boot
+	// image until the knob was turned.
+	pending *Channel
 	// gen changes with every selection. Work started for one selection --
 	// moving to the next video, recovering a stall -- checks it inside the
 	// gate and does nothing if the selection has moved on.
@@ -183,6 +188,7 @@ func (m *Mode) Deactivate() {
 	m.mu.Lock()
 	m.gen++
 	m.playing = nil
+	m.pending = nil
 	m.onStandby, m.message = false, ""
 	held := m.overlayHeld
 	m.overlayHeld = false
@@ -253,13 +259,22 @@ func (m *Mode) start(ctx context.Context, ch Channel) error {
 		m.mu.Lock()
 		m.gen++
 		m.playing = &playback{ch: ch, all: files, files: order}
+		m.pending = nil
 		m.failures = 0
 		m.onStandby, m.message, m.overlayHeld = false, "", false
 		m.mu.Unlock()
 		return nil
 	})
 	if err != nil {
-		if !errors.Is(err, screen.ErrInactive) {
+		switch {
+		case errors.Is(err, screen.ErrInactive):
+		case errors.Is(err, mpv.ErrNotConnected):
+			m.mu.Lock()
+			m.pending = &ch
+			m.mu.Unlock()
+			m.log.Info("the player is not ready yet; the ambience channel will start when it is",
+				"channel", ch.Number)
+		default:
 			m.log.Error("could not start an ambience channel", "channel", ch.Number, "error", err)
 		}
 		return err
@@ -337,6 +352,7 @@ func (m *Mode) showStandby(ctx context.Context, message string) error {
 		m.gen++
 		hadChannel = m.playing != nil
 		m.playing = nil
+		m.pending = nil
 		m.onStandby, m.message, m.overlayHeld = true, message, message != ""
 		m.mu.Unlock()
 		return nil
@@ -364,10 +380,17 @@ func (m *Mode) RestorePlayback(ctx context.Context) {
 	m.mu.Lock()
 	p := m.playing
 	gen := m.gen
+	pending := m.pending
 	message, standby := m.message, m.onStandby
 	m.onStandby = false // force showStandby to redraw
 	m.mu.Unlock()
 
+	if p == nil && pending != nil {
+		m.log.Info("starting the ambience channel chosen before the player was ready",
+			"channel", pending.Number)
+		_ = m.start(ctx, *pending)
+		return
+	}
 	if p == nil {
 		if standby {
 			_ = m.showStandby(ctx, message)

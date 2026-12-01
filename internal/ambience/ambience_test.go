@@ -594,3 +594,47 @@ func TestTheShuffleMarkerTakesEffectOnTheNextRescan(t *testing.T) {
 		t.Errorf("loads %v; removing the marker did not go back to natural order", got)
 	}
 }
+
+func TestAChannelChosenBeforeThePlayerIsReadyStartsWhenItIs(t *testing.T) {
+	// At boot the knob reports a moment before mpv has connected. The
+	// selection failed, and nothing tried it again: the screen stayed on the
+	// boot image until the knob was turned.
+	f := newFixture(t, "ch1/a.mp4", "ch2/fire.mp4")
+	f.player.NotAlive = true
+	if err := f.m.SelectBand(context.Background(), 1); err == nil {
+		t.Fatal("selecting with no player should fail")
+	}
+	f.player.NotAlive = false
+	f.player.Reset()
+
+	f.m.RestorePlayback(context.Background())
+	if got := f.loads(); !slices.Equal(got, []string{"fire.mp4:loop"}) {
+		t.Errorf("loads %v; the channel chosen early never started", got)
+	}
+	if s := f.m.Showing(); s.Number != "2" {
+		t.Errorf("showing %+v, want channel 2", s)
+	}
+
+	// Started once, it is forgotten: a later player restart restores what is
+	// playing, not the old request again.
+	f.player.Reset()
+	f.m.RestorePlayback(context.Background())
+	if got := f.loads(); !slices.Equal(got, []string{"fire.mp4:loop"}) {
+		t.Errorf("loads %v after a second restore", got)
+	}
+}
+
+func TestAnEarlyChoiceIsDroppedWhenTheModeIsLeft(t *testing.T) {
+	f := newFixture(t, "ch1/a.mp4")
+	f.player.NotAlive = true
+	_ = f.m.SelectBand(context.Background(), 0)
+	f.m.Deactivate()
+	f.player.NotAlive = false
+	f.player.Reset()
+
+	f.m.Activate()
+	f.m.RestorePlayback(context.Background())
+	if got := f.loads(); len(got) != 0 {
+		t.Errorf("loads %v; a choice made in a mode since left was replayed", got)
+	}
+}
