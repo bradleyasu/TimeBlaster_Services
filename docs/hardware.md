@@ -98,12 +98,18 @@ shows whichever channel it now points at.
   ```text
   /srv/timeblaster/ambient/ch1/fireplace.mp4         one video: loops seamlessly
   /srv/timeblaster/ambient/ch2-rain/1.mp4, 2.mp4 ...  several: in order, then repeat
+  /srv/timeblaster/ambient/ch3-waves/shuffle          add this: random order instead
   ```
 
   Videos play in natural order (`2.mp4` before `10.mp4`). The optional name
   after the number (`ch2-rain`) appears in the on-screen banner. The folder is
   owned by the account that ran `setup.sh`, so `scp` straight into it; new
   folders and videos are picked up within 30 seconds. The display shows `Am.02`.
+
+  To play a channel in a random order instead, put an empty file named
+  `shuffle` (or `shuffle.txt`) in its folder: each video plays once per round,
+  the order is reshuffled every round, and no video plays twice running.
+  Adding or removing the file takes effect within 30 seconds, like new videos.
 
 Adding a mode means implementing `screen.Mode`
 ([`internal/screen`](../internal/screen/mode.go)), building it in

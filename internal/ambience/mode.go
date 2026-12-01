@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math/rand/v2"
 	"slices"
 	"strconv"
 	"sync"
@@ -69,7 +70,11 @@ type Deps struct {
 
 // playback is the channel on screen and where it is in its videos.
 type playback struct {
-	ch    Channel
+	ch Channel
+	// all is the folder's videos in natural order, as Videos lists them: what
+	// a rescan compares against to notice videos added or removed.
+	all []string
+	// files is the order they play in: all itself, or a shuffle of it.
 	files []string
 	idx   int
 	// started is set by playback-restart: the file produced a picture. An
@@ -87,6 +92,10 @@ type Mode struct {
 	obs     Observer
 
 	gate screen.Gate
+
+	// shuffle randomises a play order in place. A field so tests can make
+	// "random" predictable.
+	shuffle func(files []string)
 
 	mu       sync.Mutex
 	channels []Channel
@@ -120,6 +129,9 @@ func New(opts Options, d Deps) *Mode {
 	m := &Mode{
 		opts: opts, player: d.Player, overlay: d.Overlay,
 		clock: d.Clock, log: d.Logger, obs: d.Observer,
+		shuffle: func(files []string) {
+			rand.Shuffle(len(files), func(i, j int) { files[i], files[j] = files[j], files[i] })
+		},
 	}
 	m.rescan(false)
 	return m
@@ -234,12 +246,13 @@ func (m *Mode) start(ctx context.Context, ch Channel) error {
 				m.log.Debug("could not draw the ambience banner", "error", err)
 			}
 		}
-		if err := m.load(ctx, files, 0); err != nil {
+		order := m.playOrder(ch, files, "")
+		if err := m.load(ctx, order, 0); err != nil {
 			return err
 		}
 		m.mu.Lock()
 		m.gen++
-		m.playing = &playback{ch: ch, files: files}
+		m.playing = &playback{ch: ch, all: files, files: order}
 		m.failures = 0
 		m.onStandby, m.message, m.overlayHeld = false, "", false
 		m.mu.Unlock()
@@ -252,9 +265,29 @@ func (m *Mode) start(ctx context.Context, ch Channel) error {
 		return err
 	}
 
-	m.log.Info("ambience channel", "channel", ch.Number, "name", ch.Name, "videos", len(files))
+	m.log.Info("ambience channel", "channel", ch.Number, "name", ch.Name, "videos", len(files),
+		"shuffle", ch.Shuffle)
 	m.notifyChannel(&ch)
 	return nil
+}
+
+// playOrder is the order to play a channel's videos in, from their natural
+// order: unchanged, or shuffled if the channel asks for it.
+//
+// A shuffle is a fresh order each time round, so every video plays once per
+// round and none waits indefinitely. after is the video that just played: a
+// new round never starts with it, which would show it twice running.
+func (m *Mode) playOrder(ch Channel, all []string, after string) []string {
+	if !ch.Shuffle || len(all) < 2 {
+		return all
+	}
+	order := slices.Clone(all)
+	m.shuffle(order)
+	if order[0] == after {
+		last := len(order) - 1
+		order[0], order[last] = order[last], order[0]
+	}
+	return order
 }
 
 // load puts one of a channel's videos on screen. A channel of one video loops
@@ -418,6 +451,10 @@ func (m *Mode) HandlePlayerEvent(ev mpv.Event) {
 	}
 	failures := m.failures
 	next := (p.idx + 1) % len(p.files)
+	if next == 0 {
+		// Round again: a shuffled channel gets a new order.
+		p.files = m.playOrder(p.ch, p.all, p.files[p.idx])
+	}
 	limit := len(p.files) + maxFailures
 	ch := p.ch
 	m.mu.Unlock()
@@ -508,14 +545,25 @@ func (m *Mode) rescan(announce bool) {
 		}
 	}
 
-	// Videos added to or removed from the channel on screen: start it again
-	// so the new set plays. The knob has not moved, so nothing else would.
+	// Videos added to or removed from the channel on screen, or its shuffle
+	// marker added or removed: start it again so the change shows. The knob
+	// has not moved, so nothing else would.
 	if p != nil && m.gate.IsOpen() {
-		files, err := Videos(p.ch.Dir)
-		if err == nil && len(files) > 0 && !slices.Equal(files, p.files) {
-			m.log.Info("the ambience channel's videos changed; restarting it", "channel", p.ch.Number)
+		ch := p.ch
+		for _, c := range channels {
+			if c.Dir == p.ch.Dir {
+				ch = c
+			}
+		}
+		files, err := Videos(ch.Dir)
+		// Compared with the natural order, not the play order: a shuffled
+		// channel's order differs every time and is not a change.
+		videosChanged := err == nil && len(files) > 0 && !slices.Equal(files, p.all)
+		if videosChanged || ch.Shuffle != p.ch.Shuffle {
+			m.log.Info("the ambience channel's videos changed; restarting it",
+				"channel", ch.Number, "shuffle", ch.Shuffle)
 			ctx, cancel := context.WithTimeout(context.Background(), loadTimeout)
-			_ = m.start(ctx, p.ch)
+			_ = m.start(ctx, ch)
 			cancel()
 		}
 	}

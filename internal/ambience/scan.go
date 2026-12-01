@@ -8,7 +8,10 @@
 //	ambient/ch2/2.mp4
 //
 // A folder's videos play in natural order and repeat. A folder holding a single
-// video loops it seamlessly.
+// video loops it seamlessly. An empty file named "shuffle" in a folder plays its
+// videos in a random order instead, reshuffled every time round:
+//
+//	ambient/ch3-rain/shuffle
 package ambience
 
 import (
@@ -34,6 +37,9 @@ type Channel struct {
 	Name string `json:"name,omitempty"`
 	// Dir is the folder's path.
 	Dir string `json:"-"`
+	// Shuffle plays the videos in a random order rather than natural order.
+	// It is set by a file named "shuffle" in the folder; see shuffleMarker.
+	Shuffle bool `json:"shuffle,omitempty"`
 }
 
 // Label renders the channel for the screen: "AMBIENCE 1 FIREPLACE".
@@ -46,6 +52,26 @@ func (c Channel) Label() string {
 
 // folderPattern matches ch1, CH01, ch1-fireplace, ch1 fireplace, ch1_fire_place.
 var folderPattern = regexp.MustCompile(`(?i)^ch0*(\d{1,4})(?:[ _-]+(.*))?$`)
+
+// shuffleMarker is the file whose presence in a channel folder shuffles it.
+// "shuffle.txt" counts too, since that is what a text editor saves an empty
+// file as; any case will do.
+const shuffleMarker = "shuffle"
+
+// wantsShuffle reports whether a channel folder holds the shuffle marker.
+func wantsShuffle(dir string) bool {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	for _, e := range entries {
+		name := strings.ToLower(e.Name())
+		if (name == shuffleMarker || name == shuffleMarker+".txt") && e.Type().IsRegular() {
+			return true
+		}
+	}
+	return false
+}
 
 // videoExtensions are the files a channel plays. Anything else in the folder --
 // a README, a thumbnail -- is ignored rather than handed to mpv to fail on.
@@ -92,7 +118,7 @@ func Scan(root string) (channels []Channel, skipped []string, err error) {
 			skipped = append(skipped, fmt.Sprintf("%s: no videos", e.Name()))
 			continue
 		}
-		ch := Channel{Number: n, Name: displayName(m[2]), Dir: dir}
+		ch := Channel{Number: n, Name: displayName(m[2]), Dir: dir, Shuffle: wantsShuffle(dir)}
 		if prev, dup := byNumber[n]; dup {
 			// Keep the first in name order, so the choice is stable rather than
 			// whatever order the directory happened to list.

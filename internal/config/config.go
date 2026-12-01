@@ -94,7 +94,8 @@ type Ambience struct {
 	// Dir holds one folder per ambience channel, named ch1, ch2 and so on --
 	// optionally with a name, as in ch1-fireplace. Each holds one or more
 	// videos, played in natural order (2.mp4 before 10.mp4) and repeated. A
-	// single video loops seamlessly.
+	// single video loops seamlessly. An empty file named "shuffle" in a folder
+	// plays that channel in a random order, reshuffled each time round.
 	Dir string `toml:"dir"`
 	// RescanInterval is how often Dir is re-read, so videos copied in show up
 	// without a restart.

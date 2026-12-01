@@ -468,3 +468,129 @@ func TestAVideoStillStartingIsNotAStall(t *testing.T) {
 		t.Errorf("a video that never started was never reloaded: %v", f.loads())
 	}
 }
+
+// --- shuffle -----------------------------------------------------------------
+
+func TestScanReadsTheShuffleMarker(t *testing.T) {
+	root := t.TempDir()
+	touch(t, root,
+		"ch1/a.mp4",
+		"ch2/a.mp4", "ch2/shuffle",
+		"ch3/a.mp4", "ch3/Shuffle.TXT",
+		"ch4/a.mp4", "ch4/shuffle/inside.txt", // a folder named shuffle is not the marker
+	)
+	channels, _, err := Scan(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[int]bool{1: false, 2: true, 3: true, 4: false}
+	for _, ch := range channels {
+		if ch.Shuffle != want[ch.Number] {
+			t.Errorf("channel %d: shuffle %v, want %v", ch.Number, ch.Shuffle, want[ch.Number])
+		}
+	}
+	if len(channels) != 4 {
+		t.Errorf("found %d channels; the marker must not stop a folder counting", len(channels))
+	}
+	// The marker is not a video.
+	files, _ := Videos(filepath.Join(root, "ch2"))
+	if got := names(files); !slices.Equal(got, []string{"a.mp4"}) {
+		t.Errorf("ch2 videos %v", got)
+	}
+}
+
+// play advances through n videos, returning everything loaded.
+func (f *fixture) play(t *testing.T, n int) []string {
+	t.Helper()
+	for range n {
+		f.picture()
+		before := len(f.loads())
+		f.eof()
+		waitFor(t, "the next video", func() bool { return len(f.loads()) == before+1 })
+	}
+	return f.loads()
+}
+
+func TestAShuffledChannelPlaysEachVideoOncePerRound(t *testing.T) {
+	f := newFixture(t, "ch1/1.mp4", "ch1/2.mp4", "ch1/3.mp4", "ch1/4.mp4", "ch1/5.mp4", "ch1/shuffle")
+	if err := f.m.SelectBand(context.Background(), 0); err != nil {
+		t.Fatal(err)
+	}
+	// Three full rounds, with the real shuffle.
+	got := f.play(t, 14)
+	if len(got) != 15 {
+		t.Fatalf("loaded %d videos, want 15", len(got))
+	}
+	all := []string{"1.mp4", "2.mp4", "3.mp4", "4.mp4", "5.mp4"}
+	for r := range 3 {
+		round := slices.Clone(got[r*5 : r*5+5])
+		slices.Sort(round)
+		if !slices.Equal(round, all) {
+			t.Errorf("round %d played %v, not each video once", r+1, got[r*5:r*5+5])
+		}
+	}
+	for i := 1; i < len(got); i++ {
+		if got[i] == got[i-1] {
+			t.Errorf("%s played twice running: %v", got[i], got)
+		}
+	}
+}
+
+func TestANewRoundNeverStartsWithTheVideoThatJustEnded(t *testing.T) {
+	f := newFixture(t, "ch1/1.mp4", "ch1/2.mp4", "ch1/3.mp4", "ch1/shuffle")
+	// Not random: the first round in natural order, every later one rotated
+	// so it would open with the video that just closed the round before.
+	rounds := 0
+	f.m.shuffle = func(files []string) {
+		rounds++
+		if rounds > 1 {
+			last := files[len(files)-1]
+			copy(files[1:], files[:len(files)-1])
+			files[0] = last
+		}
+	}
+	if err := f.m.SelectBand(context.Background(), 0); err != nil {
+		t.Fatal(err)
+	}
+	got := f.play(t, 5)
+	// Round two would be 3,1,2 -- opening with the 3 that just ended -- so the
+	// 3 goes to the end instead.
+	want := []string{"1.mp4", "2.mp4", "3.mp4", "2.mp4", "1.mp4", "3.mp4"}
+	if !slices.Equal(got, want) {
+		t.Errorf("played %v, want %v", got, want)
+	}
+}
+
+func TestARescanLeavesAShuffledChannelPlaying(t *testing.T) {
+	// The shuffled order never matches the folder's natural order, which the
+	// rescan must not mistake for new videos -- or it would restart the
+	// channel every 30 seconds.
+	f := newFixture(t, "ch1/1.mp4", "ch1/2.mp4", "ch1/3.mp4", "ch1/shuffle")
+	f.m.shuffle = slices.Reverse[[]string]
+	_ = f.m.SelectBand(context.Background(), 0)
+	f.m.rescan(true)
+	f.m.rescan(true)
+	if got := f.loads(); !slices.Equal(got, []string{"3.mp4"}) {
+		t.Errorf("loads %v; a rescan restarted the channel", got)
+	}
+}
+
+func TestTheShuffleMarkerTakesEffectOnTheNextRescan(t *testing.T) {
+	f := newFixture(t, "ch1/1.mp4", "ch1/2.mp4", "ch1/3.mp4")
+	f.m.shuffle = slices.Reverse[[]string]
+	_ = f.m.SelectBand(context.Background(), 0)
+
+	touch(t, f.root, "ch1/shuffle")
+	f.m.rescan(true)
+	if got := f.loads(); !slices.Equal(got, []string{"1.mp4", "3.mp4"}) {
+		t.Errorf("loads %v; adding the marker did not restart the channel shuffled", got)
+	}
+
+	if err := os.Remove(filepath.Join(f.root, "ch1/shuffle")); err != nil {
+		t.Fatal(err)
+	}
+	f.m.rescan(true)
+	if got := f.loads(); !slices.Equal(got, []string{"1.mp4", "3.mp4", "1.mp4"}) {
+		t.Errorf("loads %v; removing the marker did not go back to natural order", got)
+	}
+}
