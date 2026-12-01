@@ -69,7 +69,7 @@ All four are wired identically:
 | 0 | `A0` | **Channel.** Absolute position: the travel is divided into as many bands as the current mode has channels -- ErsatzTV channels in TV mode, ambience folders in ambience mode. |
 | 1 | `A1` | **Alarm speaker volume.** The knob is authoritative; software never overrides it for long. |
 | 2 | `A2` | **Mode.** Divided between the modes in `input.mode_knob`, by default TV, guide and ambience, in thirds from fully anticlockwise. |
-| 3 | `A3` | **TV audio.** A two-position switch: one end sends the television's sound to HDMI, the other to the USB speaker -- the same choice as the companion app's TV audio setting. The display shows `HdMi` or `USb`. Calibrated to the ends of its travel with `input.audio_marks`. |
+| 3 | `A3` | **TV audio.** A two-position switch: one end sends the television's sound to HDMI, the other to the USB speaker -- the same choice as the companion app's TV audio setting. The display shows `HdMi` or `Int` (the clock's internal speaker). Calibrated to the ends of its travel with `input.audio_marks`. |
 
 Like the channel knob, the audio knob can be calibrated to where its travel
 actually ends in the housing: `input.audio_marks` takes the raw readings at the

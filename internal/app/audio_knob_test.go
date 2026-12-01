@@ -31,7 +31,7 @@ func TestTheAudioKnobSwitchesTheTVsSound(t *testing.T) {
 	if last, _ := lastSetProperty(h.player, "audio-device"); !strings.Contains(last, "CARD="+h.app.audio.CardID()) {
 		t.Errorf("mpv was not pointed at the speaker: %q", last)
 	}
-	waitFor(t, "USb on the display", func() bool { return displayed(h, "USb") })
+	waitFor(t, "Int on the display", func() bool { return displayed(h, "Int") })
 
 	h.app.router.PotReport(input.PotAudio, 300)
 	waitFor(t, "back to HDMI", func() bool { return h.app.Settings().TVAudioOutput == config.TVAudioHDMI })
@@ -54,7 +54,7 @@ func TestTheAudioKnobReportingItsPositionAgainChangesNothing(t *testing.T) {
 	if n := len(h.player.CallsNamed("loadfile")); n != 0 {
 		t.Errorf("re-reporting the same position reloaded the picture %d times", n)
 	}
-	if displayed(h, "USb") {
+	if displayed(h, "Int") {
 		t.Error("re-reporting the same position flashed the display")
 	}
 }
@@ -104,11 +104,11 @@ func TestTheAudioSwitchIsNotHiddenByTheChannelReloading(t *testing.T) {
 	loads := len(h.player.CallsNamed("loadfile"))
 
 	h.app.router.PotReport(input.PotAudio, 3800)
-	waitFor(t, "USb", func() bool { return displayed(h, "USb") })
+	waitFor(t, "Int", func() bool { return displayed(h, "Int") })
 	waitFor(t, "the reload", func() bool { return len(h.player.CallsNamed("loadfile")) > loads })
 	runAsync(h)
 	if displayed(h, "Ch.01") {
-		t.Error("the reload of the same channel flashed its number over USb")
+		t.Error("the reload of the same channel flashed its number over Int")
 	}
 
 	// A real channel change still announces itself.

@@ -106,9 +106,12 @@ func (a *App) OnAudioOutputSelect(ev input.AudioOutputSelect) {
 }
 
 // nanoAudioText names an audio output on the seven-segment display.
+//
+// The speaker is "Int", for internal: to someone holding the clock it is the
+// clock's own speaker, and that it hangs off USB inside is nobody's business.
 func nanoAudioText(output string) string {
 	if output == config.TVAudioSpeaker {
-		return "USb"
+		return "Int"
 	}
 	return "HdMi"
 }
