@@ -181,3 +181,32 @@ func TestWatchHDMITakesWhatIsAttachedAtStartAsGiven(t *testing.T) {
 		t.Errorf("a television already attached at start was announced %d times", got)
 	}
 }
+
+func writeModes(t *testing.T, root, name, modes string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(root, name, "modes"), []byte(modes), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestHDMIOffersSize(t *testing.T) {
+	root := t.TempDir()
+	// The 4K television: its list leads with 4K and offers 1080p further down.
+	writeConnector(t, root, "card1-HDMI-A-1", "connected")
+	writeModes(t, root, "card1-HDMI-A-1", "3840x2160\n4096x2160\n1920x1080\n1920x1080i\n1280x720\n")
+	if !HDMIOffersSize(root, "1920x1080") {
+		t.Error("the television offers 1920x1080")
+	}
+	if HDMIOffersSize(root, "2560x1440") {
+		t.Error("2560x1440 is not in its list")
+	}
+
+	// An interlaced-only size does not count, and a disconnected port's
+	// stale list is not consulted.
+	writeModes(t, root, "card1-HDMI-A-1", "1920x1080i\n720x480\n")
+	writeConnector(t, root, "card1-HDMI-A-2", "disconnected")
+	writeModes(t, root, "card1-HDMI-A-2", "1920x1080\n")
+	if HDMIOffersSize(root, "1920x1080") {
+		t.Error("only an interlaced 1920x1080 on the connected port, and the other is unplugged")
+	}
+}

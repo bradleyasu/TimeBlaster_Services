@@ -33,6 +33,10 @@ type Options struct {
 	// MinBackoff and MaxBackoff bound the restart loop.
 	MinBackoff time.Duration
 	MaxBackoff time.Duration
+	// StartArgs, when set, is called before every start and its result added
+	// to Args: for options that depend on the moment, such as the HDMI mode of
+	// whatever display is attached now.
+	StartArgs func() []string
 	// OnConnect is called after each successful (re)connection, on the
 	// supervisor's goroutine. It is where the caller restores state — reloading
 	// the current channel, re-applying volume — after a crash.
@@ -50,6 +54,9 @@ func BuildArgs(o Options) []string {
 	args := make([]string, 0, len(o.Args)+2)
 	args = append(args, "--input-ipc-server="+o.Socket)
 	args = append(args, o.Args...)
+	if o.StartArgs != nil {
+		args = append(args, o.StartArgs()...)
+	}
 	return args
 }
 

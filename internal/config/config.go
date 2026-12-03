@@ -366,6 +366,20 @@ type MPV struct {
 	// DRMRoot is where display connectors are read from, to work out which HDMI
 	// port has something attached. Empty means the standard location.
 	DRMRoot string `toml:"drm_root"`
+	// VideoMode is the HDMI mode the television is driven at, as
+	// WIDTHxHEIGHT@RATE. Empty uses whatever the display says it prefers.
+	//
+	// Not the display's preference by default, because a 4K television
+	// prefers 3840x2160@60, and drawing every frame at 4K is more than the
+	// Pi 5's GPU can keep up with: on a real television it dropped a frame
+	// every second or so and mistimed several more, where at 1080p it dropped
+	// none. Nothing played is above 1080p, so the larger mode bought nothing.
+	// The 4K link is also the most demanding HDMI signalling there is, and
+	// the television's sound was dropping out on it.
+	//
+	// A display that does not offer this size is left on its own preference,
+	// rather than asked for a mode it cannot show.
+	VideoMode string `toml:"video_mode"`
 	// NoChannelImage is shown fullscreen whenever no channel is selected, which is
 	// what keeps a Linux console off the television.
 	NoChannelImage string `toml:"no_channel_image"`
@@ -671,6 +685,7 @@ func Default() Config {
 				"--audio-fallback-to-null=yes",
 			},
 			AudioOutput:       TVAudioHDMI,
+			VideoMode:         "1920x1080@60",
 			NoChannelImage:    "/usr/share/timeblaster/assets/no-channel.png",
 			BootingImage:      "/usr/share/timeblaster/assets/booting.png",
 			BootingTimeout:    Dur(90 * time.Second),
@@ -986,6 +1001,10 @@ func (c Config) Validate() error {
 	if c.MPV.StartupTimeout.Duration <= 0 {
 		add("mpv.startup_timeout must be positive")
 	}
+	if c.MPV.VideoMode != "" && !videoModePattern.MatchString(c.MPV.VideoMode) {
+		add("mpv.video_mode %q must look like 1920x1080@60, or be empty for the display's own choice",
+			c.MPV.VideoMode)
+	}
 
 	// overlay
 	if c.Overlay.Enabled {
@@ -1104,6 +1123,10 @@ func validateMarks(name string, marks []int, in Input) error {
 	}
 	return nil
 }
+
+// videoModePattern is an HDMI mode as mpv's --drm-mode takes it: a size and,
+// optionally, a refresh rate.
+var videoModePattern = regexp.MustCompile(`^[1-9][0-9]{2,4}x[1-9][0-9]{2,4}(@[1-9][0-9]{1,2}(\.[0-9]{1,2})?)?$`)
 
 var usbIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{4}:[0-9a-fA-F]{4}$`)
 

@@ -70,6 +70,32 @@ func HDMIConnected(drmRoot string) bool {
 	return false
 }
 
+// HDMIOffersSize reports whether a connected HDMI display lists a mode of the
+// given size, such as "1920x1080". The kernel's list has sizes only, not
+// refresh rates; an interlaced mode is listed with an "i" and does not count.
+func HDMIOffersSize(drmRoot, size string) bool {
+	if drmRoot == "" {
+		drmRoot = DefaultDRMRoot
+	}
+	matches, _ := filepath.Glob(filepath.Join(drmRoot, "*-HDMI-A-*"))
+	for _, dir := range matches {
+		status, err := os.ReadFile(filepath.Join(dir, "status"))
+		if err != nil || strings.TrimSpace(string(status)) != "connected" {
+			continue
+		}
+		modes, err := os.ReadFile(filepath.Join(dir, "modes"))
+		if err != nil {
+			continue
+		}
+		for _, m := range strings.Fields(string(modes)) {
+			if m == size {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // WatchHDMI calls onConnect each time a television appears on HDMI -- plugged
 // in, or switched on -- having been absent. It polls every interval until ctx
 // is cancelled, and always returns ctx.Err().

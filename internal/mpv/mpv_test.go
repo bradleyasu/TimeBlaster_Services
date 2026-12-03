@@ -9,6 +9,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -340,6 +341,29 @@ func TestDialFailsForMissingSocket(t *testing.T) {
 	_, err := Dial(context.Background(), tempSocket(t), time.Second, testLogger())
 	if err == nil {
 		t.Fatal("expected a dial error")
+	}
+}
+
+func TestBuildArgsAsksStartArgsEachTime(t *testing.T) {
+	// The HDMI mode depends on the display attached when mpv starts, so it is
+	// worked out per start rather than fixed when the daemon starts.
+	calls := 0
+	o := Options{
+		Socket: "/s.sock",
+		Args:   []string{"--vo=gpu"},
+		StartArgs: func() []string {
+			calls++
+			if calls == 1 {
+				return nil // nothing attached yet
+			}
+			return []string{"--drm-mode=1920x1080@60"}
+		},
+	}
+	if got := BuildArgs(o); !slices.Equal(got, []string{"--input-ipc-server=/s.sock", "--vo=gpu"}) {
+		t.Errorf("first start: %v", got)
+	}
+	if got := BuildArgs(o); !slices.Equal(got, []string{"--input-ipc-server=/s.sock", "--vo=gpu", "--drm-mode=1920x1080@60"}) {
+		t.Errorf("second start: %v", got)
 	}
 }
 

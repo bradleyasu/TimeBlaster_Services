@@ -154,6 +154,7 @@ alternative output configurations.
 | `binary` | `"mpv"` | |
 | `ipc_socket` | `/run/timeblaster/mpv-tv.sock` | Channel changes go over this, not a restart. |
 | `args` | DRM/KMS, fullscreen, idle | `--input-ipc-server` is added automatically; do not list it. |
+| `video_mode` | `"1920x1080@60"` | The HDMI mode, as `WIDTHxHEIGHT@RATE`. A 4K television would otherwise be driven at 4K, which the Pi 5 cannot draw smoothly (and nothing played is above 1080p). A display that does not offer this size keeps its own preferred mode. Empty: always the display's preference. Applied whenever the player starts, including when a television is plugged in. |
 | `no_channel_image` | `/usr/share/timeblaster/assets/no-channel.png` | Keeps the console off the television. |
 | `booting_image` | `/usr/share/timeblaster/assets/booting.png` | Shown until the channel list first loads. The same screen the boot splash paints, so the handover is invisible. Empty falls back to the no-channel image. |
 | `booting_timeout` | `"1m30s"` | How long the booting screen may stay up before giving way to the no-channel screen. |

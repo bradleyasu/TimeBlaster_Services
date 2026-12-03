@@ -506,6 +506,7 @@ func (a *App) initMedia(deps Deps) error {
 			CommandTimeout: a.cfg.MPV.CommandTimeout.Duration,
 			MinBackoff:     a.cfg.MPV.RestartMinBackoff.Duration,
 			MaxBackoff:     a.cfg.MPV.RestartMaxBackoff.Duration,
+			StartArgs:      a.videoModeArgs,
 			OnConnect:      a.onPlayerConnect,
 			OnEvent:        a.onPlayerEvent,
 		}, a.log.With("component", "mpv"))
@@ -751,6 +752,28 @@ func (a *App) runLibraryRefresh(ctx context.Context) error {
 			}
 		}
 	}
+}
+
+// videoModeArgs asks mpv for the configured HDMI mode, if the display attached
+// right now offers that size. Worked out at every player start, so a different
+// television plugged in later is judged on its own.
+//
+// A display without the size is left on its own preferred mode: mpv given a
+// mode the display does not have shows nothing at all.
+func (a *App) videoModeArgs() []string {
+	mode := a.cfg.MPV.VideoMode
+	if mode == "" {
+		return nil
+	}
+	size, _, _ := strings.Cut(mode, "@")
+	if !system.HDMIOffersSize(a.cfg.MPV.DRMRoot, size) {
+		if system.HDMIConnected(a.cfg.MPV.DRMRoot) {
+			a.log.Info("the display does not offer the configured video mode; using its own",
+				"video_mode", mode)
+		}
+		return nil
+	}
+	return []string{"--drm-mode=" + mode}
 }
 
 // hdmiPollInterval is how often the HDMI ports are checked for a television.

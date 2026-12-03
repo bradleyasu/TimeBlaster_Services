@@ -196,6 +196,10 @@ func TestValidateFieldRanges(t *testing.T) {
 			c.MPV.StallCheckInterval = Dur(30 * time.Second)
 		}, "stall_check_interval"},
 		{"negative stall timeout", func(c *Config) { c.MPV.StallTimeout = Dur(-time.Second) }, "stall_timeout"},
+		// It reaches mpv's command line; only a plain mode gets there.
+		{"video mode by name", func(c *Config) { c.MPV.VideoMode = "1080p" }, "video_mode"},
+		{"video mode with no rate", func(c *Config) { c.MPV.VideoMode = "1920x1080@" }, "video_mode"},
+		{"video mode smuggling an option", func(c *Config) { c.MPV.VideoMode = "1920x1080 --vo=null" }, "video_mode"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -345,5 +349,18 @@ func TestAppURL(t *testing.T) {
 	c.Web.ListenAddress = "0.0.0.0:9000"
 	if got := c.AppURL(); got != "http://den.local:9000" {
 		t.Errorf("explicit address: %q", got)
+	}
+}
+
+func TestVideoModeAcceptsPlainModesAndEmpty(t *testing.T) {
+	if got := Default().MPV.VideoMode; got != "1920x1080@60" {
+		t.Errorf("default video mode %q; a 4K television would be driven at 4K", got)
+	}
+	for _, mode := range []string{"", "1920x1080@60", "1280x720", "1920x1080@59.94", "3840x2160@30"} {
+		cfg := Default()
+		cfg.MPV.VideoMode = mode
+		if err := cfg.Validate(); err != nil {
+			t.Errorf("video_mode %q rejected: %v", mode, err)
+		}
 	}
 }

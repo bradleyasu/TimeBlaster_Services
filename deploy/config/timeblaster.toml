@@ -320,6 +320,12 @@ ipc_socket = "/run/timeblaster/mpv-tv.sock"
 # Changeable from the companion app's Settings tab; this is only the default.
 audio_output = "hdmi"
 
+# The HDMI mode the television is driven at. A 4K television would otherwise be
+# run at 4K, which the Pi 5 cannot draw smoothly -- and nothing played is above
+# 1080p anyway. A display that does not offer this size keeps its own preferred
+# mode. Set to "" to always use the display's preference.
+video_mode = "1920x1080@60"
+
 # Shown fullscreen whenever no channel is selected. This is what keeps a Linux
 # console off the television.
 no_channel_image = "/usr/share/timeblaster/assets/no-channel.png"

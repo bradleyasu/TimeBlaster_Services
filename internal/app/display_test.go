@@ -5,6 +5,7 @@ import (
 	"github.com/bradsheets/timeblaster/internal/alarm"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -579,4 +580,43 @@ func TestSpeakerReturningTakesTheTelevisionsAudioBack(t *testing.T) {
 	})
 	// And the playing stream is reloaded, or it keeps its dead output.
 	waitFor(t, "the reload", func() bool { return len(h.player.CallsNamed("loadfile")) > 0 })
+}
+
+func TestVideoModeIsAskedForOnlyWhenTheDisplayHasIt(t *testing.T) {
+	drm := t.TempDir()
+	connector := filepath.Join(drm, "card1-HDMI-A-1")
+	if err := os.MkdirAll(connector, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	attach := func(status, modes string) {
+		t.Helper()
+		_ = os.WriteFile(filepath.Join(connector, "status"), []byte(status+"\n"), 0o644)
+		_ = os.WriteFile(filepath.Join(connector, "modes"), []byte(modes), 0o644)
+	}
+	h := newHarness(t, func(c *config.Config) { c.MPV.DRMRoot = drm })
+
+	// A 4K television: driven at 1080p instead of its preferred 4K.
+	attach("connected", "3840x2160\n1920x1080\n1280x720\n")
+	if got := h.app.videoModeArgs(); !slices.Equal(got, []string{"--drm-mode=1920x1080@60"}) {
+		t.Errorf("4K television: %v", got)
+	}
+
+	// A display without 1080p keeps its own mode rather than going dark.
+	attach("connected", "1280x720\n1024x768\n")
+	if got := h.app.videoModeArgs(); got != nil {
+		t.Errorf("a display without 1920x1080 was asked for it: %v", got)
+	}
+
+	// Nothing attached: nothing to choose for.
+	attach("disconnected", "")
+	if got := h.app.videoModeArgs(); got != nil {
+		t.Errorf("no display: %v", got)
+	}
+
+	// Turned off in the configuration: always the display's preference.
+	attach("connected", "3840x2160\n1920x1080\n")
+	h.app.cfg.MPV.VideoMode = ""
+	if got := h.app.videoModeArgs(); got != nil {
+		t.Errorf("video_mode empty: %v", got)
+	}
 }
