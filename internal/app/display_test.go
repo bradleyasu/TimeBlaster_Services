@@ -348,8 +348,8 @@ func TestTVAudioOutputSetting(t *testing.T) {
 		t.Fatal(err)
 	}
 	last, _ = lastSetProperty(h.player, "audio-device")
-	if !strings.Contains(last, "vc4hdmi") {
-		t.Errorf("expected an HDMI card, got %q", last)
+	if !strings.HasPrefix(last, "alsa/hdmi:CARD=vc4hdmi") {
+		t.Errorf("expected the HDMI card's hdmi device, got %q", last)
 	}
 
 	// An unknown value is refused rather than silently ignored.

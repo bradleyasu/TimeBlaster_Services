@@ -80,6 +80,17 @@ func TestALSADeviceForCard(t *testing.T) {
 	}
 }
 
+func TestHDMIALSADevice(t *testing.T) {
+	// The card's hdmi device, with proper HDMI framing and channel status --
+	// not plughw, on which a television's sound dropped out at file changes.
+	if got := HDMIALSADevice("vc4hdmi1"); got != "alsa/hdmi:CARD=vc4hdmi1,DEV=0" {
+		t.Errorf("got %q", got)
+	}
+	if got := HDMIALSADevice(""); got != "auto" {
+		t.Errorf("an empty card should fall back to auto, got %q", got)
+	}
+}
+
 func TestHDMIConnected(t *testing.T) {
 	root := t.TempDir()
 	if HDMIConnected(root) {

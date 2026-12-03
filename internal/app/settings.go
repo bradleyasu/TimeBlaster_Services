@@ -89,7 +89,7 @@ func (a *App) tvAudioDevice(ctx context.Context, choice string) string {
 		}
 		a.log.Warn("no alarm speaker to send the television's audio to; using HDMI")
 	}
-	return system.ALSADeviceForCard(system.ConnectedHDMICard(a.cfg.MPV.DRMRoot))
+	return system.HDMIALSADevice(system.ConnectedHDMICard(a.cfg.MPV.DRMRoot))
 }
 
 // applyTVAudioOutput points mpv at the chosen output.

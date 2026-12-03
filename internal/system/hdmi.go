@@ -136,6 +136,22 @@ func WatchHDMI(ctx context.Context, clock Clock, drmRoot string, interval time.D
 	}
 }
 
+// HDMIALSADevice renders the mpv audio-device string for an HDMI card.
+//
+// The card's own "hdmi" device, which Raspberry Pi OS defines for vc4-hdmi,
+// rather than plughw. The hardware takes IEC958 subframes, and plughw makes
+// them with a generic conversion: no HDMI framing mode, and channel status
+// that leaves the sample rate unstated. The hdmi device sets both properly.
+// On plughw a television's sound dropped out at file and channel changes --
+// each one stops and restarts the stream -- and sometimes stayed out until
+// the output was reopened.
+func HDMIALSADevice(card string) string {
+	if card == "" {
+		return "auto"
+	}
+	return "alsa/hdmi:CARD=" + card + ",DEV=0"
+}
+
 // ALSADeviceForCard renders an mpv audio-device string for a card name.
 //
 // plughw rather than hw so ALSA resamples when the sink cannot take the
