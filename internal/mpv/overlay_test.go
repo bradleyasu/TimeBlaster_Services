@@ -344,6 +344,11 @@ func TestChannelBannerGivesUpIfThePictureNeverArrives(t *testing.T) {
 	clk := system.NewFakeClock(time.Now())
 	cfg := overlayConfig()
 	cfg.MaxHold = config.Dur(20 * time.Second)
+	// The tuning card's animation timer would race the max-hold timer for
+	// waitForWaiters, and if it registered first the clock jumped before the
+	// hold had started -- so the hold never expired and this failed now and
+	// then. The card has its own tests.
+	cfg.Tuning = false
 	r := NewOverlayRenderer(cfg, fake, clk, testLogger())
 
 	if err := r.ShowChannel(context.Background(), "3", "Sci-Fi"); err != nil {
