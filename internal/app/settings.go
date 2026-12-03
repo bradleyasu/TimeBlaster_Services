@@ -117,6 +117,25 @@ func (a *App) applyTVAudioOutput(ctx context.Context) {
 		return
 	}
 	a.log.Info("television audio output set", "output", choice, "device", device)
+
+	// On HDMI, reopen the output between files rather than keep it open.
+	//
+	// Keeping it open means stopping and restarting the stream at every file
+	// or channel change, and on the Pi's HDMI audio a restart can trip the
+	// audio interface's "data late" error, after which the television hears
+	// nothing until the output is reopened -- which is why turning the audio
+	// knob away and back always brought the sound back. Reopening every time
+	// is that same recovery, done before anything is lost. The USB speaker
+	// keeps the default: it has no such fault, and its controller has
+	// crashed while a stream was being stopped, so it is not given more of
+	// that to do.
+	gapless := "weak"
+	if choice == config.TVAudioHDMI {
+		gapless = "no"
+	}
+	if err := a.tvPlayer.SetProperty(ctx, "gapless-audio", gapless); err != nil {
+		a.log.Debug("could not set how the television's audio output is kept between files", "error", err)
+	}
 }
 
 // storedDisplayOn reads whether the display should be lit.

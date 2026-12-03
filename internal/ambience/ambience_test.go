@@ -638,3 +638,17 @@ func TestAnEarlyChoiceIsDroppedWhenTheModeIsLeft(t *testing.T) {
 		t.Errorf("loads %v; a choice made in a mode since left was replayed", got)
 	}
 }
+
+func TestASingleVideoIsReloadedRatherThanLoopedWhenThePlayerMayNotLoop(t *testing.T) {
+	// On HDMI a loop inside mpv is a seek, which restarts the audio stream
+	// rather than reopening it -- and can leave the television silent.
+	f := newFixture(t, "ch1/fire.mp4")
+	f.m.loopInPlayer = func() bool { return false }
+	if err := f.m.SelectBand(context.Background(), 0); err != nil {
+		t.Fatal(err)
+	}
+	got := f.play(t, 2)
+	if want := []string{"fire.mp4", "fire.mp4", "fire.mp4"}; !slices.Equal(got, want) {
+		t.Errorf("loads %v, want %v: reloaded at each end, never looped inside mpv", got, want)
+	}
+}

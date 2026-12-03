@@ -66,6 +66,10 @@ type Deps struct {
 	Clock    system.Clock
 	Logger   *slog.Logger
 	Observer Observer
+	// LoopInPlayer reports whether a channel of one video may loop inside mpv,
+	// which is seamless but loops by seeking back to the start. Nil means yes.
+	// When it says no, the video is reloaded at each end instead -- see load.
+	LoopInPlayer func() bool
 }
 
 // playback is the channel on screen and where it is in its videos.
@@ -92,6 +96,8 @@ type Mode struct {
 	obs     Observer
 
 	gate screen.Gate
+
+	loopInPlayer func() bool
 
 	// shuffle randomises a play order in place. A field so tests can make
 	// "random" predictable.
@@ -134,6 +140,7 @@ func New(opts Options, d Deps) *Mode {
 	m := &Mode{
 		opts: opts, player: d.Player, overlay: d.Overlay,
 		clock: d.Clock, log: d.Logger, obs: d.Observer,
+		loopInPlayer: d.LoopInPlayer,
 		shuffle: func(files []string) {
 			rand.Shuffle(len(files), func(i, j int) { files[i], files[j] = files[j], files[i] })
 		},
@@ -308,9 +315,14 @@ func (m *Mode) playOrder(ch Channel, all []string, after string) []string {
 // load puts one of a channel's videos on screen. A channel of one video loops
 // it inside mpv, which is seamless; the loop is a per-file option, so it ends
 // with the file and can never carry over to the next mode's picture.
+//
+// Unless the player is told not to: a seek stops and restarts the audio
+// stream rather than reopening it, and on the Pi's HDMI output a restart can
+// leave the television silent until the output is reopened. Reloading the
+// file at its end reopens it, at the cost of a moment's gap at each loop.
 func (m *Mode) load(ctx context.Context, files []string, idx int) error {
 	path := files[idx]
-	if len(files) == 1 {
+	if len(files) == 1 && (m.loopInPlayer == nil || m.loopInPlayer()) {
 		_, err := m.player.Command(ctx, "loadfile", path, "replace", -1, "loop-file=inf")
 		return err
 	}

@@ -34,6 +34,8 @@ func (a *App) initScreen() error {
 	}, ambience.Deps{
 		Player: a.tvPlayer, Overlay: a.overlay, Clock: a.clock,
 		Logger: a.log.With("component", "ambience"), Observer: a,
+		// Not on HDMI; see applyTVAudioOutput.
+		LoopInPlayer: func() bool { return a.storedTVAudioOutput() != config.TVAudioHDMI },
 	})
 
 	a.guide = guide.New(guide.Options{

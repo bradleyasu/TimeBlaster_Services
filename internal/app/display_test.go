@@ -342,10 +342,20 @@ func TestTVAudioOutputSetting(t *testing.T) {
 		t.Errorf("selecting the speaker still routed to HDMI: %q", last)
 	}
 
+	// The speaker keeps mpv's default handling between files.
+	if g, _ := lastSetProperty(h.player, "gapless-audio"); g != "weak" {
+		t.Errorf("speaker: gapless-audio %q, want weak", g)
+	}
+
 	// And back to HDMI.
 	cur.TVAudioOutput = config.TVAudioHDMI
 	if _, err := h.app.UpdateSettings(ctx, cur); err != nil {
 		t.Fatal(err)
+	}
+	// On HDMI the output is reopened between files: a restarted stream can
+	// leave the television silent.
+	if g, _ := lastSetProperty(h.player, "gapless-audio"); g != "no" {
+		t.Errorf("HDMI: gapless-audio %q, want no", g)
 	}
 	last, _ = lastSetProperty(h.player, "audio-device")
 	if !strings.HasPrefix(last, "alsa/hdmi:CARD=vc4hdmi") {
