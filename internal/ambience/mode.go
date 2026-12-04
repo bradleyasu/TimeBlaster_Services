@@ -8,6 +8,7 @@ import (
 	"math/rand/v2"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -260,7 +261,7 @@ func (m *Mode) start(ctx context.Context, ch Channel) error {
 			}
 		}
 		order := m.playOrder(ch, files, "")
-		if err := m.load(ctx, order, 0); err != nil {
+		if err := m.load(ctx, order, 0, 0); err != nil {
 			return err
 		}
 		m.mu.Lock()
@@ -320,13 +321,37 @@ func (m *Mode) playOrder(ch Channel, all []string, after string) []string {
 // stream rather than reopening it, and on the Pi's HDMI output a restart can
 // leave the television silent until the output is reopened. Reloading the
 // file at its end reopens it, at the cost of a moment's gap at each loop.
-func (m *Mode) load(ctx context.Context, files []string, idx int) error {
+//
+// start, when above zero, is where in the video to begin, in seconds.
+func (m *Mode) load(ctx context.Context, files []string, idx int, start float64) error {
 	path := files[idx]
+	var opts []string
 	if len(files) == 1 && (m.loopInPlayer == nil || m.loopInPlayer()) {
-		_, err := m.player.Command(ctx, "loadfile", path, "replace", -1, "loop-file=inf")
-		return err
+		opts = append(opts, "loop-file=inf")
 	}
-	return m.player.LoadFile(ctx, path)
+	if start > 0 {
+		opts = append(opts, "start="+strconv.FormatFloat(start, 'f', 3, 64))
+	}
+	if len(opts) == 0 {
+		return m.player.LoadFile(ctx, path)
+	}
+	_, err := m.player.Command(ctx, "loadfile", path, "replace", -1, strings.Join(opts, ","))
+	return err
+}
+
+// resumePoint is how far into path the player is, if path is what it is
+// playing; zero otherwise. After the player itself has restarted there is
+// nothing loaded and nothing to resume, and the video starts from the top.
+func (m *Mode) resumePoint(ctx context.Context, path string) float64 {
+	var playing string
+	if err := m.player.GetProperty(ctx, "path", &playing); err != nil || playing != path {
+		return 0
+	}
+	var pos float64
+	if err := m.player.GetProperty(ctx, "time-pos", &pos); err != nil || pos < 0 {
+		return 0
+	}
+	return pos
 }
 
 // showStandby puts the standby image up, with a message over it if there is
@@ -409,13 +434,23 @@ func (m *Mode) RestorePlayback(ctx context.Context) {
 		}
 		return
 	}
-	m.log.Info("restoring ambience after a player restart", "channel", p.ch.Number)
-	m.goTo(ctx, gen, p.idx)
+	// Carry on from where the video was, when the player still has it. This
+	// is also how a change of audio output reaches a playing video -- it has
+	// to be reloaded to use the new device -- and that should not send a
+	// fireplace back to its first frame.
+	resume := m.resumePoint(ctx, p.files[p.idx])
+	m.log.Info("restoring ambience", "channel", p.ch.Number, "resume_at", resume)
+	m.goToAt(ctx, gen, p.idx, resume)
 }
 
 // goTo loads video idx of the current selection, if the selection is still
 // gen. Used to move to the next video, and to reload one that stalled.
 func (m *Mode) goTo(ctx context.Context, gen uint64, idx int) {
+	m.goToAt(ctx, gen, idx, 0)
+}
+
+// goToAt is goTo, beginning start seconds into the video.
+func (m *Mode) goToAt(ctx context.Context, gen uint64, idx int, start float64) {
 	err := m.gate.Do(func() error {
 		m.mu.Lock()
 		p := m.playing
@@ -428,7 +463,7 @@ func (m *Mode) goTo(ctx context.Context, gen uint64, idx int) {
 		if !current {
 			return nil // the knob moved on; this work is stale
 		}
-		if err := m.load(ctx, files, idx); err != nil {
+		if err := m.load(ctx, files, idx, start); err != nil {
 			return err
 		}
 		m.mu.Lock()

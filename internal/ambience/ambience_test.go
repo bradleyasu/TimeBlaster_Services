@@ -652,3 +652,60 @@ func TestASingleVideoIsReloadedRatherThanLoopedWhenThePlayerMayNotLoop(t *testin
 		t.Errorf("loads %v, want %v: reloaded at each end, never looped inside mpv", got, want)
 	}
 }
+
+// lastLoadOptions returns the per-file options of the most recent loadfile,
+// empty when it had none.
+func (f *fixture) lastLoadOptions(t *testing.T) string {
+	t.Helper()
+	calls := f.player.CallsNamed("loadfile")
+	if len(calls) == 0 {
+		t.Fatal("nothing was loaded")
+	}
+	last := calls[len(calls)-1]
+	if len(last.Args) >= 5 {
+		s, _ := last.Args[4].(string)
+		return s
+	}
+	return ""
+}
+
+func TestRestoringCarriesOnFromWhereTheVideoWas(t *testing.T) {
+	// Changing the audio output reloads what is playing, so the new device is
+	// used. That reload used to send the fireplace back to its first frame.
+	f := newFixture(t, "ch1/fire.mp4")
+	if err := f.m.SelectBand(context.Background(), 0); err != nil {
+		t.Fatal(err)
+	}
+	f.player.SetProp("path", filepath.Join(f.root, "ch1/fire.mp4"))
+	f.player.SetProp("time-pos", 95.5)
+
+	f.m.RestorePlayback(context.Background())
+	if got := f.lastLoadOptions(t); got != "loop-file=inf,start=95.500" {
+		t.Errorf("restore loaded with %q, want it looping from 95.5 s", got)
+	}
+
+	// Reloaded rather than looped, on HDMI: the position still carries over.
+	f.m.loopInPlayer = func() bool { return false }
+	f.m.RestorePlayback(context.Background())
+	if got := f.lastLoadOptions(t); got != "start=95.500" {
+		t.Errorf("restore loaded with %q, want start=95.500", got)
+	}
+}
+
+func TestRestoringAfterThePlayerRestartedStartsFromTheTop(t *testing.T) {
+	// A fresh player has nothing loaded, and so no position to carry on from.
+	f := newFixture(t, "ch1/1.mp4", "ch1/2.mp4")
+	_ = f.m.SelectBand(context.Background(), 0)
+	f.m.RestorePlayback(context.Background())
+	if got := f.lastLoadOptions(t); got != "" {
+		t.Errorf("restore with nothing loaded used %q, want no start", got)
+	}
+
+	// Something else loaded -- the position belongs to that, not this video.
+	f.player.SetProp("path", "/srv/timeblaster/assets/standby.png")
+	f.player.SetProp("time-pos", 40.0)
+	f.m.RestorePlayback(context.Background())
+	if got := f.lastLoadOptions(t); got != "" {
+		t.Errorf("restore over another file used %q, want no start", got)
+	}
+}
