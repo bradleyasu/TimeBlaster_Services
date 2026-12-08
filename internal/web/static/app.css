@@ -63,9 +63,18 @@ html, body {
   text-size-adjust: 100%;
 }
 
+/* At least a full screen tall, always. A home-screen app on iOS draws under the
+   status bar, and when the page is shorter than the screen iOS lays it out as
+   though the status bar were not there -- so the tab bar, fixed to the bottom,
+   sat a status bar's height above the real bottom with a strip showing below.
+   Only a short tab (an empty alarm list) showed it. 100lvh where supported: the
+   whole screen, not the part left over by browser chrome. */
+html { min-height: 100vh; min-height: 100lvh; background: var(--bg); }
+
 body {
   margin: 0;
-  min-height: 100%;
+  min-height: 100vh;
+  min-height: 100lvh;
   background: var(--bg);
   color: var(--text);
   font: 15px/1.45 var(--font);
