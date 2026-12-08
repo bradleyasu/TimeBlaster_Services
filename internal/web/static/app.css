@@ -63,6 +63,12 @@ html, body {
   text-size-adjust: 100%;
 }
 
+/* No scroll bars, anywhere: a native app scrolls without one. scrollbar-width
+   covers Firefox and current Chromium and Safari; the ::-webkit-scrollbar rule
+   covers older WebKit and Blink. Scrolling itself is unaffected. */
+* { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; width: 0; height: 0; }
+
 /* At least a full screen tall, always. A home-screen app on iOS draws under the
    status bar, and when the page is shorter than the screen iOS lays it out as
    though the status bar were not there -- so the tab bar, fixed to the bottom,
@@ -548,9 +554,7 @@ svg .fill { fill: currentColor; stroke: none; }
 .chips {
   display: flex; gap: 8px; overflow-x: auto;
   margin: 0 -20px 6px; padding: 0 20px 6px;
-  scrollbar-width: none;
 }
-.chips::-webkit-scrollbar { display: none; }
 .chip {
   flex: none; padding: 9px 14px;
   background: var(--surface); color: var(--soft);
