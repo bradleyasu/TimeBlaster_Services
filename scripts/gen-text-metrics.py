@@ -7,11 +7,16 @@ card has a fixed column to fit titles into. So the daemon measures text itself,
 with these advance widths, to wrap and shorten it before handing it over.
 Kerning is left out; the daemon allows a little room for it.
 
+It also writes each font's line height, which is what libass takes a font size
+to mean -- the Windows ascent plus descent, not the em -- so the daemon can ask
+for the size that draws text as large as the design intends.
+
 Development-only, like render-screens.py: run it (or `make screens`) after
 changing the fonts and commit the result.
 """
 
 import os
+import struct
 from PIL import ImageFont
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -21,6 +26,19 @@ OUT = os.path.join(REPO, "internal", "app", "textwidth_gen.go")
 FACES = ["Inter-Regular", "Inter-Medium", "Inter-Bold", "SpaceGrotesk-Medium", "SpaceGrotesk-Bold"]
 UNITS = 1000
 RUNES = sorted(set(range(32, 127)) | set(range(160, 384)) | {ord(c) for c in "‘’“”…·–—→•™"})
+
+
+def line_height(path):
+    """usWinAscent + usWinDescent over unitsPerEm, read from the font's tables."""
+    b = open(path, "rb").read()
+    tables = {}
+    for i in range(struct.unpack(">H", b[4:6])[0]):
+        tag, _, off, _ = struct.unpack(">4sIII", b[12 + 16 * i:28 + 16 * i])
+        tables[tag] = off
+    upm = struct.unpack(">H", b[tables[b"head"] + 18:tables[b"head"] + 20])[0]
+    o = tables[b"OS/2"]
+    ascent, descent = struct.unpack(">HH", b[o + 74:o + 78])
+    return (ascent + descent) / upm
 
 
 def main():
@@ -43,6 +61,11 @@ def main():
         if row:
             lines.append("\t\t" + ", ".join(row) + ",")
         lines.append("\t},")
+    lines.append("}")
+    lines += ["", "// textLineHeights are each font's line height in ems: what libass takes",
+              "// a font size to mean.", "var textLineHeights = map[string]float64{"]
+    for face in FACES:
+        lines.append(f'\t"{face}": {line_height(os.path.join(FONTS, face + ".ttf")):.4f},')
     lines.append("}")
     with open(OUT, "w") as f:
         f.write("\n".join(lines) + "\n")

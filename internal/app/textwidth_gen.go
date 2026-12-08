@@ -180,3 +180,13 @@ var textWidths = map[string]map[rune]uint16{
 		8216: 294, 8217: 294, 8220: 514, 8221: 514, 8226: 400, 8230: 798, 8482: 552, 8594: 800,
 	},
 }
+
+// textLineHeights are each font's line height in ems: what libass takes
+// a font size to mean.
+var textLineHeights = map[string]float64{
+	"Inter-Regular":       1.2100,
+	"Inter-Medium":        1.2100,
+	"Inter-Bold":          1.2100,
+	"SpaceGrotesk-Medium": 1.4420,
+	"SpaceGrotesk-Bold":   1.4420,
+}

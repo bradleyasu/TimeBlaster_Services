@@ -133,10 +133,29 @@ func drawShape(b *strings.Builder, fill, outline, shape string) {
 	fmt.Fprintf(b, "{\\an7\\pos(0,0)\\bord1\\shad0\\1c%s\\3c%s\\p1}%s{\\p0}\n", fill, outline, shape)
 }
 
-// cardText adds a line of text, vertically centred on y.
-func cardText(b *strings.Builder, an, x, y int, font string, weight, size int, colour, s string) {
+// cardFaces are the fonts the card uses, by their names in textwidth_gen.go.
+var cardFaces = map[string]struct {
+	family string
+	weight int
+}{
+	"Inter-Regular":       {"Inter", 400},
+	"Inter-Medium":        {"Inter", 500},
+	"Inter-Bold":          {"Inter", 700},
+	"SpaceGrotesk-Medium": {"Space Grotesk", 500},
+	"SpaceGrotesk-Bold":   {"Space Grotesk", 700},
+}
+
+// cardText adds a line of text, vertically centred on y, at size in ems --
+// the size the text is measured at, and the design's -- which libass is given
+// as the line height it expects.
+func cardText(b *strings.Builder, an, x, y int, face string, size int, colour, s string) {
+	f := cardFaces[face]
+	lh := textLineHeights[face]
+	if lh == 0 {
+		lh = 1
+	}
 	fmt.Fprintf(b, "{\\an%d\\pos(%d,%d)\\fn%s\\b%d\\fs%d\\c%s\\bord0\\shad0\\q2}%s\n",
-		an, x, y, font, weight, size, colour, mpv.EscapeASS(s))
+		an, x, y, f.family, f.weight, int(math.Round(float64(size)*lh)), colour, mpv.EscapeASS(s))
 }
 
 // cardASS draws the card up now: its poster's place, what and when, and where
@@ -156,10 +175,10 @@ func cardASS(b *strings.Builder, in standbyInfo) {
 			name = "Channel " + c.Channel
 		}
 		cx := posterX + posterW/2
-		cardText(b, 5, cx, posterY+posterH/2-14, "Space Grotesk", 700, 40, assText,
+		cardText(b, 5, cx, posterY+posterH/2-14, "SpaceGrotesk-Bold", 40, assText,
 			shorten("SpaceGrotesk-Bold", 40, posterW-48, name))
 		if c.ChannelName != "" {
-			cardText(b, 5, cx, posterY+posterH/2+34, "Inter", 500, 22, assMuted, "Channel "+c.Channel)
+			cardText(b, 5, cx, posterY+posterH/2+34, "Inter-Medium", 22, assMuted, "Channel "+c.Channel)
 		}
 	}
 
@@ -171,11 +190,11 @@ func cardASS(b *strings.Builder, in standbyInfo) {
 		if c.Kind != "" {
 			label += " · " + c.Kind
 		}
-		cardText(b, 4, colX+24, y, "Inter", 700, 22, assDanger, shorten("Inter-Bold", 22, colW-24, label))
+		cardText(b, 4, colX+24, y, "Inter-Bold", 22, assDanger, shorten("Inter-Bold", 22, colW-24, label))
 	} else {
-		cardText(b, 4, colX, y, "Inter", 700, 22, assAccent, shorten("Inter-Bold", 22, colW, laterLabel(c.Kind)))
+		cardText(b, 4, colX, y, "Inter-Bold", 22, assAccent, shorten("Inter-Bold", 22, colW, laterLabel(c.Kind)))
 	}
-	cardText(b, 4, colX, 368, "Space Grotesk", 500, 36, assText, shorten("SpaceGrotesk-Medium", 36, colW, c.When))
+	cardText(b, 4, colX, 368, "SpaceGrotesk-Medium", 36, assText, shorten("SpaceGrotesk-Medium", 36, colW, c.When))
 
 	// The channel, as a chip.
 	chip := "Ch " + c.Channel
@@ -185,7 +204,7 @@ func cardASS(b *strings.Builder, in standbyInfo) {
 	chip = shorten("Inter-Medium", 24, colW-36, chip)
 	chipW := int(textWidth("Inter-Medium", 24, chip)) + 36
 	drawShape(b, assRaised, assLine, roundedRect(colX, 400, chipW, 44, 22))
-	cardText(b, 4, colX+18, 422, "Inter", 500, 24, assSoft, chip)
+	cardText(b, 4, colX+18, 422, "Inter-Medium", 24, assSoft, chip)
 
 	// The title, then its details.
 	y = 504
@@ -194,7 +213,7 @@ func cardASS(b *strings.Builder, in standbyInfo) {
 		if i > 0 {
 			y += 58
 		}
-		cardText(b, 4, colX, y, "Space Grotesk", 700, 50, assText, line)
+		cardText(b, 4, colX, y, "SpaceGrotesk-Bold", 50, assText, line)
 	}
 	if c.Meta != "" {
 		metaLines := 2
@@ -206,12 +225,12 @@ func cardASS(b *strings.Builder, in standbyInfo) {
 			if i > 0 {
 				y += 36
 			}
-			cardText(b, 4, colX, y, "Inter", 500, 26, assSoft, line)
+			cardText(b, 4, colX, y, "Inter-Medium", 26, assSoft, line)
 		}
 	}
 	if c.Genre != "" {
 		y += 40
-		cardText(b, 4, colX, y, "Inter", 400, 24, assMuted, shorten("Inter-Regular", 24, colW, c.Genre))
+		cardText(b, 4, colX, y, "Inter-Regular", 24, assMuted, shorten("Inter-Regular", 24, colW, c.Genre))
 	}
 
 	// A live programme's timeline: how far through it is, start to end.
@@ -222,8 +241,8 @@ func cardASS(b *strings.Builder, in standbyInfo) {
 		drawShape(b, assRaised, "", roundedRect(colX, barY, colW, barH, barH/2))
 		drawShape(b, assAccent, "", roundedRect(colX, barY, max(barH, int(float64(colW)*frac)), barH, barH/2))
 		loc := in.Now.Location()
-		cardText(b, 4, colX, 742, "Inter", 400, 20, assFaint, clockText(c.Start.In(loc), in.Clock24h))
-		cardText(b, 6, colX+colW, 742, "Inter", 400, 20, assFaint, clockText(c.Stop.In(loc), in.Clock24h))
+		cardText(b, 4, colX, 742, "Inter-Regular", 20, assFaint, clockText(c.Start.In(loc), in.Clock24h))
+		cardText(b, 6, colX+colW, 742, "Inter-Regular", 20, assFaint, clockText(c.Stop.In(loc), in.Clock24h))
 	}
 
 	// Where this card is in the rotation: one dot each, pink for what is on
@@ -267,10 +286,10 @@ func noChannelCardASS(b *strings.Builder) {
 	fmt.Fprintf(b, "{\\an7\\pos(0,0)\\bord3\\shad0\\1c%s\\3c%s\\p1}%s{\\p0}\n",
 		assRaised, assLine, circle(kx, ky, kr))
 	drawShape(b, assAccent, "", roundedRect(kx-3, ky-kr+12, 6, 38, 3))
-	cardText(b, 4, cardX+210, ky-34, "Space Grotesk", 700, 60, assText, "No channel")
-	cardText(b, 4, cardX+210, ky+32, "Space Grotesk", 700, 60, assText, "selected")
-	cardText(b, 4, cardX+56, cardY+380, "Inter", 400, 32, assSoft, "You can also pick a channel")
-	cardText(b, 4, cardX+56, cardY+428, "Inter", 400, 32, assSoft, "in the Timeblaster app.")
+	cardText(b, 4, cardX+210, ky-34, "SpaceGrotesk-Bold", 60, assText, "No channel")
+	cardText(b, 4, cardX+210, ky+32, "SpaceGrotesk-Bold", 60, assText, "selected")
+	cardText(b, 4, cardX+56, cardY+380, "Inter-Regular", 32, assSoft, "You can also pick a channel")
+	cardText(b, 4, cardX+56, cardY+428, "Inter-Regular", 32, assSoft, "in the Timeblaster app.")
 }
 
 // clockParts splits a time for a big display: "9:41" and "PM", or "21:41".
