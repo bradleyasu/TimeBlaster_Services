@@ -992,6 +992,20 @@
     list.innerHTML = html;
   }
 
+  // The Guide's pinned header changes height with the text size and the hint's
+  // wrapping; the day headings stick just beneath it.
+  function trackGuideHead() {
+    var head = $('guide-head');
+    if (!head) return;
+    var set = function () {
+      if (head.offsetHeight) {
+        document.documentElement.style.setProperty('--guide-head-h', head.offsetHeight + 'px');
+      }
+    };
+    if (window.ResizeObserver) new ResizeObserver(set).observe(head);
+    set();
+  }
+
   function scrollGuideToNow() {
     var onNow = $('guide-list').querySelector('.guide-row.now');
     if (onNow && onNow.scrollIntoView) onNow.scrollIntoView({ block: 'center' });
@@ -1702,6 +1716,7 @@
   function startApp() {
     wire();
     refuseZoomGestures();
+    trackGuideHead();
     selectTab('home');
     refresh().then(loadSounds).then(loadSettings).then(loadAlarms);
     connect();

@@ -560,9 +560,25 @@ svg .fill { fill: currentColor; stroke: none; }
 }
 .chip.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
 
+/* The Guide's title and channel chips stay pinned while the listings scroll
+   under them, so another channel is always a tap away. The page itself still
+   scrolls -- a scrolling box inside it would lose iOS's native scrolling --
+   so this is position: sticky, pulled up to the very top of the screen and
+   padded back down, so it also covers the status bar. app.js measures it into
+   --guide-head-h for the day headings to stick beneath. */
+.guide-head {
+  position: sticky; top: 0; z-index: 5;
+  margin: calc(-18px - env(safe-area-inset-top)) -20px 0;
+  padding: calc(18px + env(safe-area-inset-top)) 20px 4px;
+  background: var(--bg);
+  box-shadow: 0 12px 12px -12px rgba(0, 0, 0, .55);
+}
+.guide-head .view-head { margin-bottom: 12px; }
+
 .guide { display: flex; flex-direction: column; }
+.guide-row.now { scroll-margin-top: var(--guide-head-h, 0px); }
 .guide-day {
-  position: sticky; top: env(safe-area-inset-top); z-index: 1;
+  position: sticky; top: var(--guide-head-h, env(safe-area-inset-top)); z-index: 1;
   margin: 14px 0 2px; padding: 8px 4px;
   background: var(--bg);
   color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase;
