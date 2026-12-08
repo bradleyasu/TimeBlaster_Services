@@ -437,6 +437,11 @@ func (s *Service) Refresh(ctx context.Context) error {
 	return nil
 }
 
+// Artwork fetches an image the guide links to, such as a poster.
+func (s *Service) Artwork(ctx context.Context, src string) ([]byte, error) {
+	return s.etv.Artwork(ctx, src)
+}
+
 // RefreshSoon asks the refresh loop to run immediately.
 func (s *Service) RefreshSoon() {
 	select {

@@ -12,6 +12,7 @@ import (
 
 	"github.com/bradsheets/timeblaster/internal/alarm"
 	"github.com/bradsheets/timeblaster/internal/audio"
+	"github.com/bradsheets/timeblaster/internal/ersatztv"
 	"github.com/bradsheets/timeblaster/internal/media"
 	"github.com/bradsheets/timeblaster/internal/screen"
 	"github.com/bradsheets/timeblaster/internal/wifi"
@@ -594,6 +595,39 @@ func (s *Server) handleGuide(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, guide)
+}
+
+// artworkTypes are the images handleArtwork passes on.
+var artworkTypes = map[string]bool{"image/jpeg": true, "image/png": true, "image/webp": true, "image/gif": true}
+
+// handleArtwork passes on a poster or still from the guide. The guide's links
+// point at ErsatzTV on the Pi's own loopback address, which a phone cannot
+// reach; this serves them from here instead. Only ErsatzTV's artwork is
+// served, from the configured server, whatever the link says.
+func (s *Server) handleArtwork(w http.ResponseWriter, r *http.Request) {
+	src := r.URL.Query().Get("src")
+	if _, err := ersatztv.ArtworkRequestPath(src); err != nil {
+		writeError(w, http.StatusBadRequest, "not an artwork link")
+		return
+	}
+	ctx, cancel := reqContext(r, 15*time.Second)
+	defer cancel()
+	body, err := s.deps.Media.Artwork(ctx, src)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, "could not fetch the artwork", err.Error())
+		return
+	}
+	ctype := http.DetectContentType(body)
+	if !artworkTypes[ctype] {
+		writeError(w, http.StatusBadGateway, "the artwork is not an image")
+		return
+	}
+	w.Header().Set("Content-Type", ctype)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	// The links carry a version, so a changed image has a new link.
+	w.Header().Set("Cache-Control", "private, max-age=86400")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(body)
 }
 
 func (s *Server) handleEnterSetup(w http.ResponseWriter, r *http.Request) {

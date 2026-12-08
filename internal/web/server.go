@@ -65,6 +65,8 @@ type MediaService interface {
 	ShowNoChannel(ctx context.Context) error
 	Status() media.Status
 	RefreshSoon()
+	// Artwork fetches an image the guide links to, from the ErsatzTV server.
+	Artwork(ctx context.Context, src string) ([]byte, error)
 }
 
 // HardwareService is the Nano link as the API sees it.
@@ -253,6 +255,7 @@ func (s *Server) routes() (http.Handler, error) {
 	// Networking. These proxy to the privileged helper; the daemon itself can do
 	// none of it.
 	mux.HandleFunc("GET /api/guide", s.handleGuide)
+	mux.HandleFunc("GET /api/artwork", s.handleArtwork)
 	mux.HandleFunc("GET /api/wifi/status", s.handleWiFiStatus)
 	mux.HandleFunc("GET /api/wifi/networks", s.handleWiFiScan)
 	mux.HandleFunc("POST /api/wifi/setup", s.handleEnterSetup)

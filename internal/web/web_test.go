@@ -219,6 +219,7 @@ type fakeMedia struct {
 	selectErr error
 	refreshed bool
 	cleared   bool
+	artwork   map[string][]byte
 }
 
 func (f *fakeMedia) Channels() []ersatztv.Channel {
@@ -268,6 +269,20 @@ func (f *fakeMedia) Guide(_ context.Context, window time.Duration) (ersatztv.Gui
 	f.mu.Unlock()
 	now := time.Now()
 	return ersatztv.MergeGuide(chs, x, now, now.Add(window)), nil
+}
+
+func (f *fakeMedia) Artwork(_ context.Context, src string) ([]byte, error) {
+	path, err := ersatztv.ArtworkRequestPath(src)
+	if err != nil {
+		return nil, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	b, ok := f.artwork[path]
+	if !ok {
+		return nil, ersatztv.ErrUnavailable
+	}
+	return b, nil
 }
 
 func (f *fakeMedia) RefreshSoon() {

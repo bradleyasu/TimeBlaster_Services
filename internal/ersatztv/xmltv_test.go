@@ -152,3 +152,31 @@ func TestParseXMLTVReadsDescriptions(t *testing.T) {
 		t.Errorf("a programme without a synopsis got %q", ps[1].Description)
 	}
 }
+
+func TestParseXMLTVReadsArtworkAndDetails(t *testing.T) {
+	doc := `<tv><channel id="C1"><display-name>1</display-name></channel>
+<programme start="20261207213108 -0500" stop="20261207221405 -0500" channel="C1">
+<title>Criminal Minds</title><sub-title>Psychodrama</sub-title>
+<category>Series</category><category>Crime</category><date>20050922</date>
+<rating><value>TV-14</value></rating>
+<icon src="http://127.0.0.1:8409/iptv/artwork/posters/P.jpg?v=1" />
+<image type="poster" size="3">http://127.0.0.1:8409/iptv/artwork/posters/P.jpg?v=1</image>
+<image type="still" orient="L" size="3">http://127.0.0.1:8409/iptv/artwork/thumbnails/S.jpg?v=1</image>
+<episode-num system="onscreen">S02E04</episode-num><episode-num system="xmltv_ns">1.3.0/1</episode-num>
+</programme></tv>`
+	x, err := ParseXMLTV([]byte(doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := x.Programmes["C1"][0]
+	if p.Category != "Series" || len(p.Categories) != 2 || !p.HasCategory("crime") {
+		t.Errorf("categories: %q %q", p.Category, p.Categories)
+	}
+	if p.Episode != "S02E04" || p.Year != "2005" || p.Rating != "TV-14" {
+		t.Errorf("details: %+v", p)
+	}
+	if p.Poster != "http://127.0.0.1:8409/iptv/artwork/posters/P.jpg?v=1" ||
+		p.Still != "http://127.0.0.1:8409/iptv/artwork/thumbnails/S.jpg?v=1" {
+		t.Errorf("artwork: poster %q still %q", p.Poster, p.Still)
+	}
+}

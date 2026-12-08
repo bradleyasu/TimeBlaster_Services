@@ -438,6 +438,42 @@
 
     $('now-progress-wrap').hidden = !prog;
     if (prog) $('now-progress').style.width = progressPercent(prog) + '%';
+    setNowArt(mode === 'ambience' ? null : prog);
+  }
+
+  // The banner's artwork: the episode's still if the guide has one, else its
+  // poster, else the plain gradient. Each image is loaded before it is shown,
+  // so a slow or missing one never leaves the banner blank.
+  var nowArtKey = '';
+
+  function setNowArt(prog) {
+    var choices = [];
+    if (prog && prog.still) choices.push({ kind: 'still', src: prog.still });
+    if (prog && prog.poster) choices.push({ kind: 'poster', src: prog.poster });
+    var key = choices.map(function (c) { return c.src; }).join('|');
+    if (key === nowArtKey) return;
+    nowArtKey = key;
+    tryNowArt(key, choices);
+  }
+
+  function tryNowArt(key, choices) {
+    if (!choices.length) { showNowArt('', ''); return; }
+    var c = choices[0];
+    var url = 'api/artwork?src=' + encodeURIComponent(c.src);
+    var img = new Image();
+    img.onload = function () { if (nowArtKey === key) showNowArt(c.kind, url); };
+    img.onerror = function () { if (nowArtKey === key) tryNowArt(key, choices.slice(1)); };
+    img.src = url;
+  }
+
+  function showNowArt(kind, url) {
+    var art = $('now-art');
+    art.classList.toggle('art-still', kind === 'still');
+    art.classList.toggle('art-poster', kind === 'poster');
+    $('now-art-bg').style.backgroundImage = kind ? 'url("' + url + '")' : '';
+    var poster = $('now-poster');
+    poster.hidden = kind !== 'poster';
+    if (kind === 'poster') poster.src = url; else poster.removeAttribute('src');
   }
 
   function progressPercent(p) {

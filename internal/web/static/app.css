@@ -189,10 +189,32 @@ svg .fill { fill: currentColor; stroke: none; }
   background: linear-gradient(160deg, #35205a, var(--surface-2) 60%);
   display: flex; align-items: flex-end;
 }
-.now-art .badge { position: absolute; top: 14px; }
+.now-art .badge { position: absolute; top: 14px; z-index: 1; }
 .now-art .badge.accent { left: 14px; }
 .now-art .badge.dark { right: 14px; }
-.now-channel { font-size: 14px; font-weight: 600; color: var(--soft); }
+.now-channel { position: relative; z-index: 1; font-size: 14px; font-weight: 600; color: var(--soft); }
+
+/* The programme's artwork, when the guide has some: an episode still fills the
+   banner; a poster is shown whole, over a blurred copy of itself. */
+.now-art-bg {
+  position: absolute; inset: 0;
+  background-size: cover; background-position: center;
+}
+.now-art.art-still::before, .now-art.art-poster::before {
+  content: ''; position: absolute; inset: 0; z-index: 1;
+  background: linear-gradient(to bottom, rgba(12, 6, 24, .55), rgba(12, 6, 24, 0) 40%, rgba(12, 6, 24, .8));
+}
+.now-art.art-still .now-channel, .now-art.art-poster .now-channel {
+  color: var(--text); text-shadow: 0 1px 3px rgba(0, 0, 0, .6);
+}
+.now-art.art-poster .now-art-bg { filter: blur(18px) brightness(.6) saturate(1.2); transform: scale(1.25); }
+.now-poster {
+  position: absolute; z-index: 2; left: 14px; top: 14px;
+  height: calc(100% - 28px); aspect-ratio: 2 / 3; object-fit: cover;
+  border-radius: 8px; box-shadow: 0 4px 14px rgba(0, 0, 0, .45);
+}
+.now-art.art-poster { padding-left: 93px; }
+.now-art.art-poster .badge.accent { left: 93px; }
 .now-body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 10px; }
 .now-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .now-title { font-size: 17px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }

@@ -865,6 +865,9 @@ func (unavailableMedia) Channels() []ersatztv.Channel        { return nil }
 func (unavailableMedia) Current() *ersatztv.Channel          { return nil }
 func (unavailableMedia) ShowNoChannel(context.Context) error { return nil }
 func (unavailableMedia) RefreshSoon()                        {}
+func (unavailableMedia) Artwork(context.Context, string) ([]byte, error) {
+	return nil, errors.New("the television subsystem is not configured")
+}
 func (unavailableMedia) Status() media.Status {
 	return media.Status{LastError: "the television subsystem is not configured"}
 }

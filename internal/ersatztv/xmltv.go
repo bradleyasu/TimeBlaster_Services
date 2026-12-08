@@ -33,6 +33,8 @@ type Programme struct {
 	Rating string `json:"rating,omitempty"`
 	// Poster is the artwork's URL on the ErsatzTV server, if it has any.
 	Poster string `json:"poster,omitempty"`
+	// Still is a landscape frame from the episode, if ErsatzTV has one.
+	Still string `json:"still,omitempty"`
 }
 
 // HasCategory reports whether the guide lists the programme under name.
@@ -98,7 +100,13 @@ type xmltvProgramme struct {
 	Date       string         `xml:"date"`
 	Rating     string         `xml:"rating>value"`
 	Icon       xmltvIcon      `xml:"icon"`
+	Images     []xmltvImage   `xml:"image"`
 	Episodes   []xmltvEpisode `xml:"episode-num"`
+}
+
+type xmltvImage struct {
+	Type  string `xml:"type,attr"`
+	Value string `xml:",chardata"`
 }
 
 type xmltvIcon struct {
@@ -165,6 +173,11 @@ func ParseXMLTV(body []byte) (XMLTV, error) {
 		}
 		if len(cats) > 0 {
 			prog.Category = cats[0]
+		}
+		for _, img := range p.Images {
+			if img.Type == "still" && prog.Still == "" {
+				prog.Still = strings.TrimSpace(img.Value)
+			}
 		}
 		for _, e := range p.Episodes {
 			if e.System == "onscreen" {
