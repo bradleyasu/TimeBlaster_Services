@@ -76,8 +76,12 @@ build-pi: ## Cross-compile for the Raspberry Pi (linux/arm64)
 	@printf '\nBuilt for the Pi in $(BIN_DIR)/$(PI_GOOS)-$(PI_GOARCH)/\n'
 
 .PHONY: assets
-assets: ## Regenerate the PWA icons and the television screens
+assets: ## Regenerate the PWA icons
 	python3 scripts/make-assets.py
+
+.PHONY: screens
+screens: ## Re-render the television's startup, standby and shutdown screens (needs Pillow, numpy, ffmpeg)
+	python3 scripts/render-screens.py
 
 .PHONY: splash-check
 splash-check: ## Report what the boot screen would paint (safe anywhere)

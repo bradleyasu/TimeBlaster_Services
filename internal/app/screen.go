@@ -25,7 +25,7 @@ func (a *App) initScreen() error {
 	a.ambience = ambience.New(ambience.Options{
 		Dir:                a.cfg.Ambience.Dir,
 		RescanInterval:     a.cfg.Ambience.RescanInterval.Duration,
-		StandbyImage:       a.cfg.MPV.NoChannelImage,
+		StandbyImage:       a.standbyBackdrop(),
 		BannerDuration:     a.cfg.Overlay.Duration.Duration,
 		StallTimeout:       a.cfg.MPV.StallTimeout.Duration,
 		StallCheckInterval: a.cfg.MPV.StallCheckInterval.Duration,
@@ -213,4 +213,13 @@ func (a *App) screenState() state.Screen {
 		st.AmbienceChannels = []ambience.Channel{}
 	}
 	return st
+}
+
+// standbyBackdrop is the plain standby image, for modes that write their own
+// message over it, falling back to the no-channel image where none is set.
+func (a *App) standbyBackdrop() string {
+	if a.cfg.MPV.StandbyImage != "" {
+		return a.cfg.MPV.StandbyImage
+	}
+	return a.cfg.MPV.NoChannelImage
 }

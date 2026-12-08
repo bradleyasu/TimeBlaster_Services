@@ -412,7 +412,7 @@ func TestBootingScreenShowsUntilTheChannelListLoads(t *testing.T) {
 	if err := f.svc.ShowNoChannel(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if !lastLoadIs(t, f, "booting.png") {
+	if !lastLoadIs(t, f, "booting.mp4") {
 		t.Fatalf("expected the booting screen, got %+v", f.player.CallsNamed("loadfile"))
 	}
 
@@ -421,7 +421,7 @@ func TestBootingScreenShowsUntilTheChannelListLoads(t *testing.T) {
 	if err := f.svc.ShowNoChannel(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if !lastLoadIs(t, f, "booting.png") {
+	if !lastLoadIs(t, f, "booting.mp4") {
 		t.Error("a failed refresh should leave the booting screen up")
 	}
 
@@ -470,7 +470,7 @@ func TestBootingScreenGivesUpAfterTheDeadline(t *testing.T) {
 	if err := f.svc.ShowNoChannel(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if !lastLoadIs(t, f, "booting.png") {
+	if !lastLoadIs(t, f, "booting.mp4") {
 		t.Fatal("expected the booting screen")
 	}
 
@@ -724,7 +724,7 @@ func TestStandbyImageBeforeThePlayerIsUpIsNotAnError(t *testing.T) {
 	// And once mpv connects, the supervisor's restore puts it right.
 	f.player.NotAlive = false
 	f.svc.RestorePlayback(context.Background())
-	if !lastLoadIs(t, f, "booting.png") {
+	if !lastLoadIs(t, f, "booting.mp4") {
 		t.Errorf("expected the standby screen after the player came up, got %+v",
 			f.player.CallsNamed("loadfile"))
 	}
@@ -1219,5 +1219,76 @@ func TestWatchdogGivesAStartingChannelTimeToArrive(t *testing.T) {
 	}
 	if len(f.player.CallsNamed("loadfile")) == 0 {
 		t.Error("a channel that never started was never reloaded")
+	}
+}
+
+func TestTheStartupVideoLoopsAndAStillImageDoesNot(t *testing.T) {
+	// The startup screen is a video so its progress bar can move. Loaded like an
+	// image it would end after a few seconds and be "restored" as a failure,
+	// over and over.
+	f := newFixture(t, chans()...)
+	ctx := context.Background()
+	f.etv.SetError(errors.New("ersatztv is still starting"))
+	if err := f.svc.ShowNoChannel(ctx); err != nil {
+		t.Fatal(err)
+	}
+	loads := f.player.CallsNamed("loadfile")
+	if len(loads) != 1 || len(loads[0].Args) < 5 || loads[0].Args[4] != "loop-file=inf" {
+		t.Fatalf("the startup video was not looped: %+v", loads)
+	}
+
+	// The no-channel image is a still: loaded plainly, no loop option.
+	f.etv.SetError(nil)
+	if err := f.svc.Refresh(ctx); err != nil {
+		t.Fatal(err)
+	}
+	f.player.Reset()
+	if err := f.svc.ShowNoChannel(ctx); err != nil {
+		t.Fatal(err)
+	}
+	loads = f.player.CallsNamed("loadfile")
+	if len(loads) != 1 || len(loads[0].Args) > 3 {
+		t.Errorf("a still image was given per-file options: %+v", loads)
+	}
+}
+
+func TestShowingNoChannelScreenFollowsWhatIsOnTheTelevision(t *testing.T) {
+	// The clock drawn over the no-channel screen follows this, so it must be
+	// true for that screen only: not the startup screen, a channel, or another
+	// mode's picture.
+	f := newFixture(t, chans()...)
+	ctx := context.Background()
+	f.etv.SetError(errors.New("ersatztv is still starting"))
+	if err := f.svc.ShowNoChannel(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if f.svc.ShowingNoChannelScreen() {
+		t.Error("true during the startup screen")
+	}
+
+	f.etv.SetError(nil)
+	if err := f.svc.Refresh(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.ShowNoChannel(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if !f.svc.ShowingNoChannelScreen() {
+		t.Error("false on the no-channel screen")
+	}
+
+	if err := f.svc.SelectBand(ctx, 0); err != nil {
+		t.Fatal(err)
+	}
+	if f.svc.ShowingNoChannelScreen() {
+		t.Error("true with a channel playing")
+	}
+
+	if err := f.svc.ShowNoChannel(ctx); err != nil {
+		t.Fatal(err)
+	}
+	f.svc.Deactivate()
+	if f.svc.ShowingNoChannelScreen() {
+		t.Error("true after another mode took the television")
 	}
 }

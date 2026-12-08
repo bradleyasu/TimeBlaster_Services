@@ -1,35 +1,47 @@
 #!/usr/bin/env python3
-"""Paint the Timeblaster boot screen onto the television, then exit.
+"""Paint the Timeblaster's startup, shutdown or restart screen onto the television.
 
-The point of exiting is the important part. mpv drives HDMI through DRM/KMS and
+The screens are finished images, rendered on a workstation by
+scripts/render-screens.py and installed under /usr/share/timeblaster/splash as
+raw RGB565 -- the Pi's 16-bit framebuffer format -- so painting one is a copy,
+not a render: it is on screen within a moment of the framebuffer appearing.
+Where no image matches the display (another size, another depth), the older
+screen drawn with tbdisplay's own font is painted instead, so there is always
+something.
+
+Painting and exiting is the important part. mpv drives HDMI through DRM/KMS and
 needs to become DRM master; anything still holding the device when it starts
-either loses the race or forces a visible black flash on handover. So this
-writes pixels into the framebuffer and gets out of the way. The image simply
-stays there — nothing else is drawing — until timeblasterd's mpv takes over,
-which makes the transition seamless rather than a blink.
+either loses the race or forces a visible black flash on handover. So the
+screen is written into the framebuffer and left there -- nothing else is
+drawing -- until timeblasterd's mpv takes over, which shows the same screen.
 
-It also switches to a clean virtual terminal first. setup.sh disables the getty
-on that VT, so what is on screen is the splash and nothing else: no login
-prompt, no cursor, no kernel messages.
+--animate is the one exception, and it never holds the device: it rewrites the
+startup screen's progress bar, a small strip, a frame at a time, until mpv is
+up, so the bar is moving from the first moment rather than only once mpv plays
+its own looping copy. It runs as its own service so the boot never waits on it.
 
 Usage:
-    timeblaster-splash                 paint the boot screen
+    timeblaster-splash                 paint the startup screen
+    timeblaster-splash --animate       keep its progress bar moving until mpv is up
+    timeblaster-splash --shutdown      the shutting-down (or restarting) screen
     timeblaster-splash --check         report what it would do, paint nothing
     timeblaster-splash --clear         paint a plain dark screen
-    timeblaster-splash --text "..."    override the message
-    timeblaster-splash --shutdown      the shutting-down (or restarting) screen
 
---shutdown exists because the boot screen outlives the boot. Nothing repaints
-the framebuffer after this script, so when mpv lets go of the display at
-shutdown, the boot screen is what reappears -- "BOOTING" on the way down.
-timeblaster-shutdown-screen.service runs this just before the Timeblaster
-stops, while mpv still covers the framebuffer, so the switch is invisible.
+--shutdown exists because the startup screen outlives the startup. Nothing
+repaints the framebuffer after this script, so when mpv lets go of the display
+at shutdown, the startup screen is what would reappear. The shutdown-screen
+service runs this just before the Timeblaster stops, while mpv still covers the
+framebuffer, so the switch is invisible.
 """
 
 import argparse
 import fcntl
+import gzip
+import json
 import os
+import signal
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 # Installed location, so the script works from /usr/local/bin too.
@@ -41,19 +53,33 @@ except ImportError as exc:  # pragma: no cover - only hit on a broken install
     print(f"timeblaster-splash: cannot import tbdisplay: {exc}", file=sys.stderr)
     raise SystemExit(0)   # never fail the boot over a splash screen
 
+SPLASH_DIR = "/usr/share/timeblaster/splash"
+
+# What the fallback screen says, for a display no finished image fits.
 DEFAULT_HEADLINE = "TIMEBLASTER"
-DEFAULT_MESSAGE = "BOOTING, PLEASE STAND BY..."
-SHUTDOWN_MESSAGE = "SHUTTING DOWN..."
-RESTART_MESSAGE = "RESTARTING, PLEASE STAND BY..."
+DEFAULT_MESSAGE = "STARTING UP..."
+FALLBACK_TEXT = {
+    "boot": DEFAULT_MESSAGE,
+    "shutdown": "SHUTTING DOWN...",
+    "restart": "RESTARTING, PLEASE STAND BY...",
+}
+
+# --animate stops once mpv is up -- its IPC socket appears -- and a moment more,
+# so mpv has the display before the last frame here is written. It also stops
+# after MAX_ANIMATE however the boot is going: a boot that long has a problem
+# that animation will not help.
+MPV_SOCKET = "/run/timeblaster/mpv-tv.sock"
+HANDOVER_GRACE = 3.0
+MAX_ANIMATE = 300.0
 
 
-def shutdown_message(jobs=None):
+def shutdown_screen(jobs=None):
     """Say whether the system is going down for good or coming back.
 
     systemd queues reboot.target for a reboot and poweroff.target (or
-    halt.target) for a shutdown; which one is waiting decides the words. If the
+    halt.target) for a shutdown; which one is waiting decides the screen. If the
     queue cannot be read, it says shutting down: the screen is about to go dark
-    either way, and a reboot repaints the boot screen moments later.
+    either way, and a reboot paints the startup screen moments later.
     """
     if jobs is None:
         import subprocess
@@ -64,8 +90,9 @@ def shutdown_message(jobs=None):
             jobs = ""
     for line in jobs.splitlines():
         if "reboot.target" in line.split():
-            return RESTART_MESSAGE
-    return SHUTDOWN_MESSAGE
+            return "restart"
+    return "shutdown"
+
 
 # linux/vt.h
 VT_ACTIVATE = 0x5606
@@ -103,6 +130,37 @@ def quiet_tty(number):
         pass
 
 
+# --- Finished images --------------------------------------------------------------
+
+def finished_image(assets, screen, width, height, bpp):
+    """The rendered screen for this display, as framebuffer rows, or None."""
+    if bpp != 16:
+        return None
+    path = os.path.join(assets, f"{screen}-{width}x{height}.565.gz")
+    try:
+        with gzip.open(path, "rb") as f:
+            data = f.read()
+    except OSError:
+        return None
+    if len(data) != width * height * 2:
+        print(f"timeblaster-splash: {path} is the wrong size; ignoring it", file=sys.stderr)
+        return None
+    return data
+
+
+def write_rows(fd, data, x, y, w, h, stride):
+    """Write a w x h RGB565 block at (x, y), one row at a time, honouring the
+    framebuffer's stride -- which is not always width * 2."""
+    row = w * 2
+    if x == 0 and stride == row:
+        os.pwrite(fd, data, y * stride)
+        return
+    for r in range(h):
+        os.pwrite(fd, data[r * row:(r + 1) * row], (y + r) * stride + x * 2)
+
+
+# --- The fallback screen ------------------------------------------------------------
+
 def render(width, height, headline, message, blank=False):
     c = Canvas(width, height, BG)
     if blank:
@@ -122,24 +180,88 @@ def render(width, height, headline, message, blank=False):
     return c
 
 
+# --- Animation ------------------------------------------------------------------------
+
+def animate(device, assets, width, height, bpp, stride):
+    """Keep the startup screen's bar sweeping until mpv has the display."""
+    tag = f"{width}x{height}"
+    try:
+        with open(os.path.join(assets, "splash.json")) as f:
+            meta = json.load(f)
+        x, y, w, h = meta["sizes"][tag]["bar"]
+        frames, fps = int(meta["frames"]), float(meta["fps"])
+        with gzip.open(os.path.join(assets, f"boot-bar-{tag}.565.gz"), "rb") as f:
+            strips = f.read()
+    except (OSError, KeyError, ValueError) as exc:
+        print(f"timeblaster-splash: nothing to animate at {tag}, {bpp}bpp ({exc})", file=sys.stderr)
+        return 0
+    size = w * h * 2
+    if bpp != 16 or len(strips) != size * frames:
+        print(f"timeblaster-splash: the bar's frames do not fit this display; not animating", file=sys.stderr)
+        return 0
+
+    stop = {"now": False}
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(sig, lambda *_: stop.update(now=True))
+
+    try:
+        fd = os.open(f"/dev/{device}", os.O_WRONLY)
+    except OSError as exc:
+        print(f"timeblaster-splash: cannot open /dev/{device}: {exc}", file=sys.stderr)
+        return 0
+
+    start = time.monotonic()
+    mpv_seen = None
+    frame = 0
+    try:
+        while not stop["now"]:
+            now = time.monotonic()
+            if now - start > MAX_ANIMATE:
+                break
+            if mpv_seen is None and os.path.exists(MPV_SOCKET):
+                mpv_seen = now
+            if mpv_seen is not None and now - mpv_seen > HANDOVER_GRACE:
+                break
+            i = frame % frames
+            write_rows(fd, strips[i * size:(i + 1) * size], x, y, w, h, stride)
+            frame += 1
+            # Keep time against the start rather than sleeping a fixed amount,
+            # so a slow write does not stretch the sweep.
+            delay = start + frame / fps - time.monotonic()
+            if delay > 0:
+                time.sleep(delay)
+    finally:
+        os.close(fd)
+    print(f"timeblaster-splash: animated {frame} frames over {time.monotonic() - start:.1f}s")
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--device", default="fb0", help="framebuffer device name (default: fb0)")
     ap.add_argument("--vt", type=int, default=1,
                     help="virtual terminal to display on (default: 1; 0 to leave it alone)")
-    ap.add_argument("--headline", default=DEFAULT_HEADLINE)
-    ap.add_argument("--text", default=DEFAULT_MESSAGE, help="message under the headline")
+    ap.add_argument("--assets", default=SPLASH_DIR, help="where the finished screens are")
+    ap.add_argument("--headline", default=DEFAULT_HEADLINE, help="for the fallback screen")
+    ap.add_argument("--text", help="the fallback screen's message")
     ap.add_argument("--clear", action="store_true", help="paint a plain dark screen")
     ap.add_argument("--shutdown", action="store_true",
                     help="paint the shutting-down or restarting screen, and leave the VT alone")
+    ap.add_argument("--animate", action="store_true",
+                    help="keep the startup screen's bar moving until mpv is up")
     ap.add_argument("--check", action="store_true", help="report what would happen, paint nothing")
     args = ap.parse_args()
+
+    screen = "boot"
     if args.shutdown:
-        args.text = shutdown_message()
+        screen = shutdown_screen()
         # mpv holds the display on the current VT. Switching VTs under it would
         # flash the console; painting the framebuffer behind it is invisible.
         args.vt = 0
+    if args.animate:
+        args.vt = 0
+    message = args.text or FALLBACK_TEXT[screen]
 
     geometry = framebuffer_geometry(args.device)
     if geometry is None:
@@ -147,18 +269,21 @@ def main():
         # so clearly -- it will be in the journal -- and leave the screen alone
         # so nothing interferes with mpv taking the display later.
         print(f"timeblaster-splash: no framebuffer at /dev/{args.device}; "
-              "skipping the boot screen. On a Raspberry Pi this usually means "
+              "skipping the screen. On a Raspberry Pi this usually means "
               "fbdev emulation is off; the television is unaffected.",
               file=sys.stderr)
         return 0
 
     width, height, bpp, stride = geometry
+    image = None if args.clear else finished_image(args.assets, screen, width, height, bpp)
     if args.check:
         print(f"framebuffer /dev/{args.device}: {width}x{height}, {bpp}bpp, stride {stride}")
         print(f"target vt: {args.vt}")
-        print(f"headline: {args.headline!r}")
-        print(f"message:  {args.text!r}")
+        print(f"screen: {screen}, " + ("finished image" if image else f"fallback text {message!r}"))
         return 0
+
+    if args.animate:
+        return animate(args.device, args.assets, width, height, bpp, stride)
 
     if args.vt:
         problem = activate_vt(args.vt)
@@ -167,23 +292,30 @@ def main():
         else:
             quiet_tty(args.vt)
 
-    canvas = render(width, height, args.headline, args.text, blank=args.clear)
-
     try:
-        payload = canvas.to_framebuffer_bytes(bpp, stride)
-    except ValueError as exc:
-        print(f"timeblaster-splash: {exc}; skipping the boot screen", file=sys.stderr)
+        fd = os.open(f"/dev/{args.device}", os.O_WRONLY)
+    except OSError as exc:
+        print(f"timeblaster-splash: cannot open /dev/{args.device}: {exc}", file=sys.stderr)
         return 0
-
     try:
-        with open(f"/dev/{args.device}", "wb") as fb:
-            fb.write(payload)
-            fb.flush()
+        if image is not None:
+            write_rows(fd, image, 0, 0, width, height, stride)
+            how = "finished image"
+        else:
+            canvas = render(width, height, args.headline, message, blank=args.clear)
+            try:
+                os.pwrite(fd, canvas.to_framebuffer_bytes(bpp, stride), 0)
+            except ValueError as exc:
+                print(f"timeblaster-splash: {exc}; skipping the screen", file=sys.stderr)
+                return 0
+            how = "fallback screen"
     except OSError as exc:
         print(f"timeblaster-splash: cannot write /dev/{args.device}: {exc}", file=sys.stderr)
         return 0
+    finally:
+        os.close(fd)
 
-    print(f"timeblaster-splash: painted {width}x{height} at {bpp}bpp on vt{args.vt}")
+    print(f"timeblaster-splash: painted the {screen} {how} at {width}x{height}, {bpp}bpp on vt{args.vt}")
     return 0
 
 

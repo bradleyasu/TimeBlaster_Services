@@ -1,0 +1,45 @@
+# Keeps the startup screen's progress bar moving until the Timeblaster's own
+# player is showing it.
+#
+# timeblaster-splash.service paints the startup screen and exits at once, so
+# the boot never waits on it. This runs beside it and rewrites only the bar's
+# strip of the framebuffer, a frame at a time, until mpv is up -- which then
+# shows the same screen as a looping video, so the bar keeps moving across the
+# handover. It stops by itself once mpv is up, and after five minutes whatever
+# happens. It never holds the display open: each frame is a plain write.
+#
+# A plain service rather than part of the splash, so nothing orders after it:
+# the boot carries on regardless, and if it fails the screen is merely still.
+
+[Unit]
+Description=Timeblaster startup screen animation
+Documentation=file:/usr/share/doc/timeblaster/hardware.md
+DefaultDependencies=no
+After=timeblaster-splash.service
+Conflicts=shutdown.target
+Before=shutdown.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/timeblaster-splash --animate
+# Cosmetic, so it yields to everything the boot is actually doing.
+Nice=15
+IOSchedulingClass=idle
+SuccessExitStatus=0 1
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=timeblaster-splash
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryMax=64M
+
+[Install]
+WantedBy=sysinit.target

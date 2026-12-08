@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Generate Timeblaster's binary image assets.
 
-Two sources. The PWA icons are derived from the master logo in assets/brand,
-because that artwork is hand-made and redrawing it in primitives would be a copy
-that drifts from it. The television screens are drawn with the primitives in
-tbdisplay.py, which timeblaster-splash shares, so the boot splash and the
-standby screen use the same font and palette and cannot drift apart.
+The PWA icons, derived from the master logo in assets/brand, because that
+artwork is hand-made and redrawing it in primitives would be a copy that drifts
+from it. Stdlib only, so it runs anywhere.
 
-Run it via `make assets`; setup.sh also runs it when an asset is missing.
+The television's screens -- startup, standby, shutdown -- are rendered by
+scripts/render-screens.py instead (`make screens`), which needs real fonts and
+an image library and so runs on a workstation.
+
+Run it via `make assets`.
 """
 
 import argparse
@@ -21,9 +23,7 @@ REPO_ROOT = os.path.dirname(SCRIPT_DIR)
 
 sys.path.insert(0, SCRIPT_DIR)
 
-from tbdisplay import (  # noqa: E402
-    BG, DIM, EDGE, FAINT, GREEN, Canvas,
-)
+from tbdisplay import Canvas  # noqa: E402
 
 # --- Brand artwork ---------------------------------------------------------
 #
@@ -190,57 +190,6 @@ def make_brand_icon(path, art_path, size, coverage=1.0):
     print(f"wrote {path} ({c.w}x{c.h}, {c.write_png(path)} bytes)")
 
 
-def draw_standby(c, headline, lines):
-    """The shared layout for the fullscreen television screens.
-
-    Kept in one place so the boot splash and the standby screen are visibly the
-    same product rather than two screens that happen to be green.
-    """
-    c.scanlines()
-
-    scale = max(1, c.h // 90)
-    c.center_text(headline, c.h // 2 - scale * 16, scale, GREEN)
-
-    # A rule under the wordmark, sized to the text.
-    rule_w = Canvas.text_width(headline, scale)
-    c.rect((c.w - rule_w) // 2, c.h // 2 - scale * 2, rule_w, max(1, scale // 6), EDGE)
-
-    sub = max(1, scale // 2)
-    y = c.h // 2 + scale * 4
-    for i, (line, colour) in enumerate(lines):
-        c.center_text(line, y, sub, colour)
-        y += sub * 14
-        _ = i
-
-
-def make_no_channel(path, width=1920, height=1080):
-    """Shown whenever no channel is selected.
-
-    It is what keeps a Linux console off the television, so it is deliberately
-    plain, dark (no burn-in risk on a set left on all night) and unambiguous.
-    """
-    c = Canvas(width, height, BG)
-    draw_standby(c, "TIMEBLASTER", [
-        ("NO CHANNEL SELECTED", DIM),
-        ("TURN THE CHANNEL KNOB", FAINT),
-    ])
-    print(f"wrote {path} ({c.w}x{c.h}, {c.write_png(path)} bytes)")
-
-
-def make_booting(path, width=1920, height=1080):
-    """Shown from early boot until the daemon has the television under control.
-
-    The same screen is painted straight onto the framebuffer by
-    timeblaster-splash; this PNG is the copy mpv falls back to if the
-    framebuffer is unavailable.
-    """
-    c = Canvas(width, height, BG)
-    draw_standby(c, "TIMEBLASTER", [
-        ("BOOTING, PLEASE STAND BY...", DIM),
-    ])
-    print(f"wrote {path} ({c.w}x{c.h}, {c.write_png(path)} bytes)")
-
-
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--web-assets", default="internal/web/static/assets",
@@ -268,8 +217,6 @@ def main():
     # well inside the safe zone and only the background reaches the edges.
     make_brand_icon(os.path.join(args.web_assets, "icon-maskable.png"), art, 512,
                     coverage=0.68)
-    make_no_channel(os.path.join(args.deploy_assets, "no-channel.png"))
-    make_booting(os.path.join(args.deploy_assets, "booting.png"))
 
 
 if __name__ == "__main__":

@@ -93,6 +93,11 @@ type App struct {
 	// wifiOnline is whether the Timeblaster is on the home Wi-Fi, for the
 	// guide's indicator; kept current by runWiFiIndicator.
 	wifiOnline atomic.Bool
+
+	// standbyDrawn is the standby screen's live layer as last sent to mpv;
+	// see standby.go.
+	standbyMu    sync.Mutex
+	standbyDrawn string
 	// knobWork tracks switches the audio knob has started in the background,
 	// so shutdown can let them finish before the database closes under them.
 	knobWork sync.WaitGroup
@@ -590,6 +595,9 @@ func (a *App) registerTasks() {
 		a.sup.add("guide", false, a.guide.Run)
 	}
 	a.sup.add("screen", false, a.runScreen)
+	if a.media != nil && a.tvPlayer != nil {
+		a.sup.add("standby-info", false, a.runStandbyInfo)
+	}
 	a.sup.add("clock-broadcast", false, a.runClockBroadcast)
 	a.sup.add("sound-library-refresh", false, a.runLibraryRefresh)
 	a.sup.add("speaker-watch", false, a.watchSpeaker)
@@ -794,6 +802,9 @@ func (a *App) watchHDMI(ctx context.Context) error {
 }
 
 func (a *App) onPlayerConnect(ctx context.Context, c *mpv.Client) {
+	// A fresh player has no overlays; the standby clock is redrawn rather than
+	// assumed to still be there.
+	a.forgetStandbyInfo()
 	// Observing properties beats polling them: the daemon stays idle while a
 	// channel plays.
 	if err := c.ObserveProperty(ctx, 1, "idle-active"); err != nil {

@@ -442,26 +442,31 @@ install_config() {
 install_assets() {
   step "Installing assets"
 
-  local src="${SCRIPT_DIR}/deploy/assets/no-channel.png"
-  if [[ ! -f "$src" || ! -f "${SCRIPT_DIR}/deploy/assets/booting.png" ]]; then
-    info "generating the standby image"
-    if command -v python3 >/dev/null 2>&1; then
-      run python3 "${SCRIPT_DIR}/scripts/make-assets.py" \
-        --deploy-assets "${SCRIPT_DIR}/deploy/assets" \
-        --web-assets "${SCRIPT_DIR}/internal/web/static/assets"
-    else
-      warn "python3 is not available and ${src} is missing; the television will"
-      warn "  show a blank screen instead of the standby image"
-    fi
-  fi
-
-  for asset in no-channel booting; do
-    local file="${SCRIPT_DIR}/deploy/assets/${asset}.png"
+  # The television's screens, rendered by scripts/render-screens.py and
+  # committed: the Pi has none of the tools that draw them, and needs none.
+  local asset
+  for asset in no-channel.png standby.png booting.png booting.mp4; do
+    local file="${SCRIPT_DIR}/deploy/assets/${asset}"
     if [[ -f "$file" ]]; then
-      run install -m 0644 -o root -g root "$file" "${ASSETS_DIR}/${asset}.png"
-      ok "installed ${ASSETS_DIR}/${asset}.png"
+      run install -m 0644 -o root -g root "$file" "${ASSETS_DIR}/${asset}"
+      ok "installed ${ASSETS_DIR}/${asset}"
+    else
+      warn "${file} is missing; the television will fall back to a plainer screen"
     fi
   done
+
+  # The fonts the standby screen's clock is drawn in, so the live parts match
+  # the rendered ones. Inter and Space Grotesk, both under the SIL Open Font
+  # Licence, whose texts travel with them.
+  local font_dir="/usr/local/share/fonts/timeblaster"
+  run install -d -m 0755 "$font_dir"
+  for f in "${SCRIPT_DIR}"/deploy/fonts/*; do
+    run install -m 0644 -o root -g root "$f" "${font_dir}/$(basename "$f")"
+  done
+  if command -v fc-cache >/dev/null 2>&1; then
+    run fc-cache -f "$font_dir"
+  fi
+  ok "installed the screen fonts to ${font_dir}"
 
   # Alarm sounds. Any MP3 shipped with the source is copied in, but an existing
   # file is never overwritten: the user may have replaced it deliberately.
@@ -884,10 +889,22 @@ install_splash() {
   run install -m 0755 -o root -g root "${SCRIPT_DIR}/scripts/timeblaster-splash" "${BIN_DIR}/timeblaster-splash"
   ok "installed the boot screen to ${BIN_DIR}/timeblaster-splash"
 
+  # The finished startup, shutdown and restart screens, rendered by
+  # scripts/render-screens.py. Without them the splash draws its plain
+  # fallback screen instead.
+  local splash_dir="${SHARE_DIR}/splash"
+  run install -d -m 0755 "$splash_dir"
+  local f
+  for f in "${SCRIPT_DIR}"/deploy/splash/*; do
+    run install -m 0644 -o root -g root "$f" "${splash_dir}/$(basename "$f")"
+  done
+  ok "installed the startup and shutdown screens to ${splash_dir}"
+
   # The boot screen, and its counterpart that repaints the framebuffer as the
   # system goes down -- without which the boot screen reappears at shutdown.
   local unit src dst
-  for unit in timeblaster-splash.service timeblaster-shutdown-screen.service; do
+  for unit in timeblaster-splash.service timeblaster-splash-animate.service \
+      timeblaster-shutdown-screen.service; do
     src="${SCRIPT_DIR}/deploy/systemd/${unit}"
     dst="${SYSTEMD_DIR}/${unit}"
     if [[ -f "$dst" ]] && cmp -s "$src" "$dst"; then

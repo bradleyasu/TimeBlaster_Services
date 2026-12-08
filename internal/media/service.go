@@ -12,7 +12,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -621,7 +623,7 @@ func (s *Service) ShowNoChannel(ctx context.Context) error {
 			if _, err := s.player.Command(ctx, "stop"); err != nil {
 				return fmt.Errorf("media: stopping playback: %w", err)
 			}
-		} else if err := s.player.LoadFile(ctx, image); err != nil {
+		} else if err := s.loadStandby(ctx, image); err != nil {
 			s.mu.Lock()
 			s.lastErr = err
 			s.mu.Unlock()
@@ -662,6 +664,39 @@ func (s *Service) ShowNoChannel(ctx context.Context) error {
 		obs.ChannelChanged(nil)
 	}
 	return nil
+}
+
+// loadStandby puts a standby screen up. A still image stays for as long as
+// mpv's image-display-duration says, which is forever; a video -- the startup
+// screen, whose progress bar moves -- is told to loop, or it would end after a
+// few seconds and be reloaded as if it had failed.
+func (s *Service) loadStandby(ctx context.Context, path string) error {
+	if !isVideo(path) {
+		return s.player.LoadFile(ctx, path)
+	}
+	_, err := s.player.Command(ctx, "loadfile", path, "replace", -1, "loop-file=inf")
+	return err
+}
+
+func isVideo(path string) bool {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".mp4", ".mkv", ".webm", ".mov", ".m4v":
+		return true
+	}
+	return false
+}
+
+// ShowingNoChannelScreen reports whether the television is showing the
+// no-channel screen -- not the booting one, not a channel, and not another
+// mode's picture. It is what the clock and next alarm drawn over that screen
+// follow.
+func (s *Service) ShowingNoChannelScreen() bool {
+	if !s.gate.IsOpen() {
+		return false
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.current == nil && s.shownImage != "" && s.shownImage == s.mpvCfg.NoChannelImage
 }
 
 // standbyImage picks which static screen belongs on the television.

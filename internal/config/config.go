@@ -381,13 +381,19 @@ type MPV struct {
 	// rather than asked for a mode it cannot show.
 	VideoMode string `toml:"video_mode"`
 	// NoChannelImage is shown fullscreen whenever no channel is selected, which is
-	// what keeps a Linux console off the television.
+	// what keeps a Linux console off the television. The daemon draws the clock,
+	// date, next alarm and Wi-Fi state over it while it is up.
 	NoChannelImage string `toml:"no_channel_image"`
+	// StandbyImage is a plain backdrop, for screens that put their own message
+	// over it -- "no ambience videos" and the like -- and so must not also say
+	// "no channel selected". Empty falls back to NoChannelImage.
+	StandbyImage string `toml:"standby_image"`
 	// BootingImage is shown instead, from startup until the channel list has
 	// been read for the first time. It is the same screen the boot splash
 	// paints, so the handover from framebuffer to mpv is invisible -- and it
 	// avoids telling the user to turn the channel knob before any channels
-	// exist. Empty falls back to NoChannelImage.
+	// exist. A video (the default) is looped, which is how its progress bar
+	// keeps moving. Empty falls back to NoChannelImage.
 	BootingImage string `toml:"booting_image"`
 	// BootingTimeout caps how long the booting screen may stay up. Past it the
 	// no-channel screen is shown even if the channel list never loaded, because
@@ -687,7 +693,8 @@ func Default() Config {
 			AudioOutput:       TVAudioHDMI,
 			VideoMode:         "1920x1080@60",
 			NoChannelImage:    "/usr/share/timeblaster/assets/no-channel.png",
-			BootingImage:      "/usr/share/timeblaster/assets/booting.png",
+			StandbyImage:      "/usr/share/timeblaster/assets/standby.png",
+			BootingImage:      "/usr/share/timeblaster/assets/booting.mp4",
 			BootingTimeout:    Dur(90 * time.Second),
 			RestartMinBackoff: Dur(time.Second),
 			RestartMaxBackoff: Dur(30 * time.Second),

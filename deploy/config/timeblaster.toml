@@ -330,12 +330,17 @@ video_mode = "1920x1080@60"
 # console off the television.
 no_channel_image = "/usr/share/timeblaster/assets/no-channel.png"
 
+# A plain backdrop, for screens that put their own message over it ("no
+# ambience videos" and the like). Empty falls back to no_channel_image.
+standby_image = "/usr/share/timeblaster/assets/standby.png"
+
 # Shown instead, from startup until the channel list has been read for the first
 # time. It is the same screen timeblaster-splash paints into the framebuffer
 # during boot, so the handover from the splash to mpv is invisible -- and it
 # avoids inviting the user to turn the channel knob before ErsatzTV has any
-# channels behind it. Empty falls back to no_channel_image.
-booting_image = "/usr/share/timeblaster/assets/booting.png"
+# channels behind it. A video is looped, which keeps its progress bar moving.
+# Empty falls back to no_channel_image.
+booting_image = "/usr/share/timeblaster/assets/booting.mp4"
 
 # How long the booting screen may stay up. Past this the no-channel screen is
 # shown even if the channel list never loaded: at that point the device is not
