@@ -122,7 +122,7 @@ func TestThereIsAWayPastAWrongDetection(t *testing.T) {
 		t.Error("app.js has no ?browser=1 override; a detection bug would lock the user out entirely")
 	}
 	if !strings.Contains(funcBody(t, js, "start"), "overrideActive()") {
-		t.Error("start() does not honour the override")
+		t.Error("start() does not honor the override")
 	}
 }
 

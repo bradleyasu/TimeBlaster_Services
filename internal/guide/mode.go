@@ -95,10 +95,10 @@ type Mode struct {
 // staleRetry is how soon listings with nothing on now are read again.
 const staleRetry = 10 * time.Second
 
-// anythingOn reports whether any channel has a programme on now or later.
+// anythingOn reports whether any channel has a program on now or later.
 func anythingOn(chs []ersatztv.GuideChannel, now time.Time) bool {
 	for _, c := range chs {
-		for _, p := range c.Programmes {
+		for _, p := range c.Programs {
 			if p.Stop.After(now) {
 				return true
 			}
@@ -254,7 +254,7 @@ func (m *Mode) startTuning() {
 }
 
 // Run keeps the guide current -- the clock, the listings, the pages -- until
-// the context is cancelled. It redraws only what has changed.
+// the context is canceled. It redraws only what has changed.
 func (m *Mode) Run(ctx context.Context) error {
 	for {
 		timer := m.clock.NewTimer(time.Second)
@@ -324,7 +324,7 @@ func (m *Mode) frame(ctx context.Context) Frame {
 		(since >= staleRetry && !anythingOn(m.listings, m.clock.Now()))
 	m.mu.Unlock()
 	if stale {
-		// From the grid's first column, not from now: a programme that ended
+		// From the grid's first column, not from now: a program that ended
 		// a few minutes ago is still in the half hour the grid starts at.
 		from := m.clock.Now().Truncate(slot)
 		g, err := m.tv.GuideBetween(ctx, from, from.Add(3*time.Hour))

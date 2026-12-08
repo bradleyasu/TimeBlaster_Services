@@ -98,7 +98,7 @@ func TestAnyClockSync(t *testing.T) {
 
 	t.Run("neither source trusts the clock", func(t *testing.T) {
 		if (AnyClockSync{TimesyncdMarker{Path: marker}, dead}).Synced() {
-			t.Fatal("trusted the clock with no NTP sync and an uninitialised RTC")
+			t.Fatal("trusted the clock with no NTP sync and an uninitialized RTC")
 		}
 	})
 

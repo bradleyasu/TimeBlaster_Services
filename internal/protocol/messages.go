@@ -21,7 +21,7 @@ func Pong(seq int) Message {
 	return Message{Seq: seq, Type: TypePong}
 }
 
-// Time builds a clock synchronisation message. The Nano uses the millisecond field
+// Time builds a clock synchronization message. The Nano uses the millisecond field
 // to align its local second boundary, so its display advances in step with the Pi
 // instead of drifting by up to a second on every resync.
 func Time(seq int, t time.Time) Message {
@@ -56,7 +56,7 @@ func ShutdownAnswer(seq int, accepted bool, reason string) Message {
 // which lights the last digit's decimal point.
 //
 // A separate sub-type rather than a second argument to ACTIVE: firmware that
-// predates this ignores an ALARM it does not recognise, so an older Nano simply
+// predates this ignores an ALARM it does not recognize, so an older Nano simply
 // never lights the point instead of misreading a ringing alarm.
 func AlarmPending(seq int, pending bool) Message {
 	return Message{Seq: seq, Type: TypeAlarm, Args: []string{"PENDING", boolArg(pending)}}

@@ -144,7 +144,7 @@ void displaySetBrightness(int percent) {
   }
   // Without ~OE wired there is nothing to do here: displayTick() blanks the
   // display when the percentage is 0, and that is the whole of what this
-  // hardware can honour.
+  // hardware can honor.
 }
 
 void displaySetAlarmPending(bool pending) { alarmPending = pending; }

@@ -260,7 +260,7 @@ type PipeOpener struct {
 	queue []Transport
 	// Err, when set, is returned instead of a transport.
 	Err error
-	// opens counts successful opens, so reconnect behaviour can be asserted.
+	// opens counts successful opens, so reconnect behavior can be asserted.
 	opens int
 }
 

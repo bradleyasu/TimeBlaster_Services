@@ -115,7 +115,7 @@ func (d *Director) HandlePlayerEvent(ev mpv.Event) {
 	d.Active().HandlePlayerEvent(ev)
 }
 
-// Run applies requests until the context is cancelled.
+// Run applies requests until the context is canceled.
 func (d *Director) Run(ctx context.Context) error {
 	for {
 		select {

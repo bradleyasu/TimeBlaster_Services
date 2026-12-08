@@ -10,8 +10,8 @@ import (
 
 func schedule(start, stop time.Time) ersatztv.XMLTV {
 	return ersatztv.XMLTV{
-		Programmes: map[string][]ersatztv.Programme{"C1": {{Title: "Show", Start: start, Stop: stop}}},
-		Numbers:    map[string]string{"C1": "1"},
+		Programs: map[string][]ersatztv.Program{"C1": {{Title: "Show", Start: start, Stop: stop}}},
+		Numbers:  map[string]string{"C1": "1"},
 	}
 }
 
@@ -52,7 +52,7 @@ func TestAScheduleEntirelyInThePastIsFetchedAgainSoon(t *testing.T) {
 	if n := f.etv.GuideReads(); n != 2 {
 		t.Fatalf("a stale schedule was held: %d reads after %s", n, GuideStaleRetry)
 	}
-	if len(g.Channels) == 0 || len(g.Channels[0].Programmes) != 1 {
+	if len(g.Channels) == 0 || len(g.Channels[0].Programs) != 1 {
 		t.Errorf("the rebuilt schedule was not served: %+v", g.Channels)
 	}
 }
@@ -67,7 +67,7 @@ func TestTheGuideSpansTheWindowAskedFor(t *testing.T) {
 	}
 	now := f.clock.Now()
 	f.etv.SetGuide(ersatztv.XMLTV{
-		Programmes: map[string][]ersatztv.Programme{"C1": {
+		Programs: map[string][]ersatztv.Program{"C1": {
 			{Title: "On now", Start: now.Add(-time.Minute), Stop: now.Add(30 * time.Minute)},
 			{Title: "Later", Start: now.Add(2 * time.Hour), Stop: now.Add(3 * time.Hour)},
 		}},
@@ -81,7 +81,7 @@ func TestTheGuideSpansTheWindowAskedFor(t *testing.T) {
 	if !g.Until.Equal(now.Add(3 * time.Hour)) {
 		t.Errorf("the guide runs until %s, want three hours from now", g.Until.Sub(now))
 	}
-	if n := len(g.Channels[0].Programmes); n != 2 {
-		t.Errorf("%d programmes in three hours, want both", n)
+	if n := len(g.Channels[0].Programs); n != 2 {
+		t.Errorf("%d programs in three hours, want both", n)
 	}
 }

@@ -99,9 +99,9 @@ def font(name, size):
 class Screen:
     """A screen drawn at `scale` times the 1920x1080 layout."""
 
-    def __init__(self, scale, glow=GLOW, base=BG, centre=(0.5, 0.42), spread=(0.62, 0.58)):
+    def __init__(self, scale, glow=GLOW, base=BG, center=(0.5, 0.42), spread=(0.62, 0.58)):
         self.s = scale
-        self.img = Image.fromarray(radial(W * scale, H * scale, glow, base, centre, spread), "RGB")
+        self.img = Image.fromarray(radial(W * scale, H * scale, glow, base, center, spread), "RGB")
         self.d = ImageDraw.Draw(self.img)
 
     def S(self, v):
@@ -130,7 +130,7 @@ class Screen:
             art = Image.fromarray(a, "RGBA")
         self.img.paste(art, (self.S(cx - w / 2), self.S(top)), art)
 
-    def icon(self, kind, cx, cy, size, colour):
+    def icon(self, kind, cx, cy, size, color):
         """The few icons the screens use, drawn as strokes like the app's."""
         s = self.S
         lw = max(2, s(size * 0.09))
@@ -141,34 +141,34 @@ class Screen:
             md = ImageDraw.Draw(m)
             md.ellipse([2, 2, s(size) + 1, s(size) + 1], fill=255)
             md.ellipse([s(size * 0.32), -s(size * 0.18), s(size * 1.18), s(size * 0.68)], fill=0)
-            layer = Image.new("RGB", m.size, colour)
+            layer = Image.new("RGB", m.size, color)
             self.img.paste(layer, (s(cx - r) - 2, s(cy - r) - 2), m)
         elif kind == "restart":
             box = [s(cx - r), s(cy - r), s(cx + r), s(cy + r)]
-            self.d.arc(box, start=-40, end=280, fill=colour, width=lw)
+            self.d.arc(box, start=-40, end=280, fill=color, width=lw)
             # Arrowhead at the arc's open end.
             ang = math.radians(-40)
             ex, ey = cx + r * math.cos(ang), cy + r * math.sin(ang)
             hd = size * 0.30
             pts = [(ex + hd * 0.15, ey - hd * 1.05), (ex + hd * 0.85, ey + hd * 0.05), (ex - hd * 0.35, ey + hd * 0.25)]
-            self.d.polygon([(s(x), s(y)) for x, y in pts], fill=colour)
+            self.d.polygon([(s(x), s(y)) for x, y in pts], fill=color)
         elif kind == "alarm":
             self.d.ellipse([s(cx - r * 0.78), s(cy - r * 0.62), s(cx + r * 0.78), s(cy + r * 0.94)],
-                           outline=colour, width=lw)
+                           outline=color, width=lw)
             self.d.line([s(cx), s(cy - 0.2 * r), s(cx), s(cy + 0.2 * r), s(cx + 0.28 * r), s(cy + 0.42 * r)],
-                        fill=colour, width=lw, joint="curve")
-            self.d.line([s(cx - r * 0.95), s(cy - r * 0.6), s(cx - r * 0.6), s(cy - r * 0.95)], fill=colour, width=lw)
-            self.d.line([s(cx + r * 0.95), s(cy - r * 0.6), s(cx + r * 0.6), s(cy - r * 0.95)], fill=colour, width=lw)
+                        fill=color, width=lw, joint="curve")
+            self.d.line([s(cx - r * 0.95), s(cy - r * 0.6), s(cx - r * 0.6), s(cy - r * 0.95)], fill=color, width=lw)
+            self.d.line([s(cx + r * 0.95), s(cy - r * 0.6), s(cx + r * 0.6), s(cy - r * 0.95)], fill=color, width=lw)
 
     def array(self):
         return np.array(self.img, dtype=np.uint8)
 
 
-def radial(w, h, inner, outer, centre, spread):
-    """A soft elliptical glow, inner colour at `centre`, outer by the edges."""
+def radial(w, h, inner, outer, center, spread):
+    """A soft elliptical glow, inner color at `center`, outer by the edges."""
     y, x = np.mgrid[0:h, 0:w].astype(np.float32)
-    dx = (x / w - centre[0]) / spread[0]
-    dy = (y / h - centre[1]) / spread[1]
+    dx = (x / w - center[0]) / spread[0]
+    dy = (y / h - center[1]) / spread[1]
     t = np.clip(np.sqrt(dx * dx + dy * dy), 0, 1)
     t = t * t * (3 - 2 * t)
     inner = np.array(inner, np.float32)
@@ -202,7 +202,7 @@ def startup(scale, phase=0.0):
 
 
 def shutdown(scale):
-    scr = Screen(scale, glow=GLOW_DIM, base=BG_DIM, centre=(0.5, 0.45), spread=(0.48, 0.48))
+    scr = Screen(scale, glow=GLOW_DIM, base=BG_DIM, center=(0.5, 0.45), spread=(0.48, 0.48))
     scr.logo(W / 2, 200, 420, opacity=0.55)
     title = "Shutting down"
     tw = scr.width(title, "SpaceGrotesk-Medium.ttf", 72)
@@ -229,7 +229,7 @@ def restart(scale):
 
 
 def no_channel(scale):
-    scr = Screen(scale, centre=(0.28, 0.45), spread=(0.55, 0.6))
+    scr = Screen(scale, center=(0.28, 0.45), spread=(0.55, 0.6))
     scr.logo(225, 36, 270)
 
     # The next alarm's card. Its value is drawn live.
@@ -244,9 +244,9 @@ def no_channel(scale):
     cx, cy, cw, ch = LAYOUT["card"]
     scr.rrect(cx, cy, cw, ch, 36, fill=SURFACE, outline=LINE, width=1)
     hx = cx + 4
-    for s, colour, f in (("Turn the ", MUTED, "Inter-Regular.ttf"), ("CHANNEL", ACCENT, "Inter-Bold.ttf"),
+    for s, color, f in (("Turn the ", MUTED, "Inter-Regular.ttf"), ("CHANNEL", ACCENT, "Inter-Bold.ttf"),
                          (" knob to start watching", MUTED, "Inter-Regular.ttf")):
-        hx += scr.text((hx, cy + ch + 62), s, f, 28, colour, anchor="ls")
+        hx += scr.text((hx, cy + ch + 62), s, f, 28, color, anchor="ls")
     scr.text((W - 120, 1010), "timeblaster.local", "Inter-Regular.ttf", 24, FAINT, anchor="rs")
     return scr
 

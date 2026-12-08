@@ -141,7 +141,7 @@ func (a *App) applyTVAudioOutput(ctx context.Context) {
 // storedDisplayOn reads whether the display should be lit.
 //
 // Devices installed before the display became a switch stored a 0-100
-// brightness level instead. That value is still honoured once, so upgrading
+// brightness level instead. That value is still honored once, so upgrading
 // leaves the display in the state the user left it in rather than silently
 // reverting to the configured default.
 func (a *App) storedDisplayOn() bool {

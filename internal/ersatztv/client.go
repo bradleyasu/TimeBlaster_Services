@@ -31,7 +31,7 @@ type Channel struct {
 	// Name is the display name, used in the channel-change overlay.
 	Name string `json:"name"`
 	// GuideID is the playlist's tvg-id, e.g. "C2.146.ersatztv.org". It is the
-	// key that joins a channel to its programmes in the XMLTV guide.
+	// key that joins a channel to its programs in the XMLTV guide.
 	GuideID string `json:"guideId,omitempty"`
 	// StreamingMode is ErsatzTV's per-channel mode, e.g. HttpLiveStreamingDirect.
 	StreamingMode string `json:"streamingMode,omitempty"`
@@ -233,7 +233,7 @@ func ArtworkRequestPath(src string) (string, error) {
 }
 
 // Ping checks that the server is up. It uses the playlist endpoint because a
-// server that is listening but has not finished initialising its database will
+// server that is listening but has not finished initializing its database will
 // accept a TCP connection and then fail the request — which is exactly the state
 // we need to distinguish during boot.
 func (c *Client) Ping(ctx context.Context) error {

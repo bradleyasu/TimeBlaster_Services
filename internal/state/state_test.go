@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-func TestOverallPrioritisesTheAlarmClock(t *testing.T) {
+func TestOverallPrioritizesTheAlarmClock(t *testing.T) {
 	// The rule that encodes the project's priority order: only an impaired alarm
 	// path is "unhealthy". Everything else is at worst "degraded", because none
 	// of it stops the Timeblaster waking you up.

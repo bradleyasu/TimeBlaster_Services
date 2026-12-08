@@ -164,7 +164,7 @@ static void testDigitCountClamping() {
 
   setupChainCapture();
   initializeSevenSegmentDisplay(2);
-  check(getDisplayDigitCount() == 2, "two digits honoured");
+  check(getDisplayDigitCount() == 2, "two digits honored");
   setDisplayText("12");
   paintDisplay();
   check(hosttest::lastFrame.size() == 2, "frame sized to the chain");
@@ -501,7 +501,7 @@ static void testFullBufferDropsRatherThanBlocks() {
   check(hosttest::serialOut.empty(), "no bytes are written when the buffer is full");
   check(protocolDroppedFrames() == before + 1, "the dropped frame is counted");
 
-  // A partial frame would desynchronise the Go decoder, so it must be all or
+  // A partial frame would desynchronize the Go decoder, so it must be all or
   // nothing: room for most of a frame is still not enough.
   hosttest::serialOut.clear();
   Serial.setWriteRoom(8);
@@ -944,7 +944,7 @@ static void testCorruptFramesAreDropped() {
 
   check(received.size() == 1, "the corrupt frame is dropped and the good one survives");
   if (received.size() == 1) {
-    check(received[0].type == "PONG", "resynchronised onto the next frame");
+    check(received[0].type == "PONG", "resynchronized onto the next frame");
   }
 
   // An unknown protocol version is ignored.

@@ -242,7 +242,7 @@ func APDownArgs() [][]string {
 }
 
 // ReconnectArgs builds the command that brings the interface back to its normal
-// automatic behaviour after setup mode ends.
+// automatic behavior after setup mode ends.
 func ReconnectArgs(iface string) []string {
 	return []string{"device", "connect", iface}
 }

@@ -4,7 +4,7 @@
 // subsystems, wires them together, routes events between them, and supervises
 // their goroutines. Every cross-subsystem policy decision — what the big red
 // button means, what a turn of the channel knob does, what happens when the Nano
-// reconnects — lives here and nowhere else, so the device's behaviour can be
+// reconnects — lives here and nowhere else, so the device's behavior can be
 // read in one place.
 package app
 
@@ -53,7 +53,7 @@ func (s *supervisor) add(name string, critical bool, run func(context.Context) e
 	s.tasks = append(s.tasks, task{name: name, critical: critical, run: run, restartDelay: time.Second})
 }
 
-// run starts every task and blocks until the context is cancelled or a critical
+// run starts every task and blocks until the context is canceled or a critical
 // task fails.
 func (s *supervisor) run(ctx context.Context) error {
 	ctx, cancel := context.WithCancel(ctx)

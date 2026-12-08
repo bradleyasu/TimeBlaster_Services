@@ -191,7 +191,7 @@ Channels are ordered by number, sorted numerically, so `2.1` sits between `2` an
 
 Hysteresis of `input.channel_hysteresis` (default 0.25 of one band) stops ADC
 noise on a boundary flipping the channel back and forth. Deliberately sweeping
-across several bands is always honoured immediately.
+across several bands is always honored immediately.
 
 ## The standby image
 

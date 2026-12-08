@@ -203,13 +203,13 @@ func (o *OverlayRenderer) animate(gen uint64) {
 // It is deliberately not the corner banner. A cold tune leaves the outgoing
 // channel's last frame frozen on screen for several seconds — or black, if
 // there was no frame to hold — so a small mark in a corner is easy to miss and
-// easy to mistake for a stuck picture. The channel number is centred and large,
+// easy to mistake for a stuck picture. The channel number is centered and large,
 // with an animated row of dots underneath saying the appliance is working
 // rather than wedged.
 //
 // The dot row is always tuningDots glyphs wide and animates by alpha alone.
 // Appending real dots would change the line's width every frame and make the
-// centred text jitter horizontally.
+// centered text jitter horizontally.
 //
 // Exported as a pure function for the same reason as ASS: the escaping and
 // override-tag rules belong in a test, not in squinting at a television.
@@ -378,7 +378,7 @@ func (o *OverlayRenderer) hideOnTimer(gen uint64, timer system.Timer) {
 
 // ASS renders text as an ASS event line with the configured styling.
 //
-// Split out as an exported pure function because the escaping and colour-order
+// Split out as an exported pure function because the escaping and color-order
 // rules are exactly the sort of thing that should be pinned by a test rather than
 // verified by squinting at a television.
 func (o *OverlayRenderer) ASS(text string) string {
@@ -434,18 +434,18 @@ func alignCode(position string) int {
 	}
 }
 
-// assColor converts #RRGGBB to ASS's &HBBGGRR& form. ASS stores colours in BGR
+// assColor converts #RRGGBB to ASS's &HBBGGRR& form. ASS stores colors in BGR
 // order, which is the single most common way to end up with a blue banner when
 // you asked for green.
 func assColor(hex string) string {
-	// Validation should have caught a bad colour; fall back to retro green
+	// Validation should have caught a bad color; fall back to retro green
 	// rather than drawing nothing.
 	return assColorOr(hex, "&H33FF33&")
 }
 
-// assColorOr renders hex as an ASS &HBBGGRR& colour, using fallback if it will
+// assColorOr renders hex as an ASS &HBBGGRR& color, using fallback if it will
 // not parse. The background takes black rather than the banner's green: a
-// colour typo should not turn the tuning card into a full-screen green wall.
+// color typo should not turn the tuning card into a full-screen green wall.
 func assColorOr(hex, fallback string) string {
 	r, g, b, err := config.ParseHexColor(hex)
 	if err != nil {
@@ -454,7 +454,7 @@ func assColorOr(hex, fallback string) string {
 	return fmt.Sprintf("&H%02X%02X%02X&", b, g, r)
 }
 
-// escapeASS neutralises the characters that would otherwise be interpreted as ASS
+// escapeASS neutralizes the characters that would otherwise be interpreted as ASS
 // markup. Channel names come from ErsatzTV, so they are not under our control.
 func escapeASS(s string) string {
 	r := strings.NewReplacer(
@@ -481,6 +481,6 @@ func formatOverlayText(format, number, name string) string {
 	}
 }
 
-// EscapeASS neutralises ASS markup in text from outside the program, such as
-// programme titles, for callers drawing their own overlays.
+// EscapeASS neutralizes ASS markup in text from outside the program, such as
+// program titles, for callers drawing their own overlays.
 func EscapeASS(s string) string { return escapeASS(s) }

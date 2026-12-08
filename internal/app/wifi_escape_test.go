@@ -28,18 +28,18 @@ func TestHoldingTheWiFiButtonDuringSetupCancelsIt(t *testing.T) {
 	}
 
 	holdWiFi(h)
-	waitFor(t, "setup cancelled", func() bool { return slices.Contains(h.wifi.Calls(), "exit_setup") })
+	waitFor(t, "setup canceled", func() bool { return slices.Contains(h.wifi.Calls(), "exit_setup") })
 	if h.app.InSetupMode() {
-		t.Error("still believed to be in setup mode after cancelling it")
+		t.Error("still believed to be in setup mode after canceling it")
 	}
 	if n := countOf(h.wifi.Calls(), "enter_setup"); n != 1 {
-		t.Errorf("the second hold entered setup again (%d entries) instead of cancelling it", n)
+		t.Errorf("the second hold entered setup again (%d entries) instead of canceling it", n)
 	}
 }
 
 func TestSetupModeAlreadyActiveAtStartupIsAdopted(t *testing.T) {
 	// The daemon restarted while the access point was up. Without adopting it,
-	// the escape hatch would enter setup again instead of cancelling it.
+	// the escape hatch would enter setup again instead of canceling it.
 	h := newHarness(t, nil)
 	if err := h.wifi.EnterSetupMode(context.Background()); err != nil {
 		t.Fatal(err)
@@ -89,23 +89,23 @@ func TestTheDisplaySaysConnectedWhenSetupSucceeds(t *testing.T) {
 	}
 }
 
-func TestCancellingSetupDoesNotClaimItConnected(t *testing.T) {
+func TestCancelingSetupDoesNotClaimItConnected(t *testing.T) {
 	// The button's way back says bAcK. Following it with Connected would
 	// suggest the setup had worked.
 	h := newHarness(t, nil)
 	holdWiFi(h)
 	waitFor(t, "setup mode", h.app.InSetupMode)
 	holdWiFi(h) // cancel
-	waitFor(t, "cancelled", func() bool { return !h.app.InSetupMode() })
+	waitFor(t, "canceled", func() bool { return !h.app.InSetupMode() })
 	for range 10 {
 		h.clock.Advance(time.Second)
 		time.Sleep(2 * time.Millisecond)
 	}
 	if displayed(h, "Connected") {
-		t.Error("a cancelled setup claimed to have connected")
+		t.Error("a canceled setup claimed to have connected")
 	}
 	if !displayed(h, "bAcK") {
-		t.Error("cancelling did not say bAcK")
+		t.Error("canceling did not say bAcK")
 	}
 }
 

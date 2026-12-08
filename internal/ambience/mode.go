@@ -100,7 +100,7 @@ type Mode struct {
 
 	loopInPlayer func() bool
 
-	// shuffle randomises a play order in place. A field so tests can make
+	// shuffle randomizes a play order in place. A field so tests can make
 	// "random" predictable.
 	shuffle func(files []string)
 
@@ -556,7 +556,7 @@ func (m *Mode) HandlePlayerEvent(ev mpv.Event) {
 	}()
 }
 
-// Run rescans the folder and watches for stalled playback until cancelled.
+// Run rescans the folder and watches for stalled playback until canceled.
 func (m *Mode) Run(ctx context.Context) error {
 	check := m.opts.StallCheckInterval
 	if m.opts.StallTimeout <= 0 {

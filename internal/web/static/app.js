@@ -425,7 +425,7 @@
       $('now-next').textContent = 'Turn the CHANNEL knob, or pick a channel in Watch.';
     } else {
       $('now-badge').textContent = badge + ' · CH ' + num;
-      var pn = programmesAround(num);
+      var pn = programsAround(num);
       prog = pn.now; next = pn.next;
       $('now-channel').textContent = name + (prog && prog.subTitle ? ' · ' + prog.subTitle : '');
       $('now-title').textContent = prog ? (prog.title || 'Untitled') : name;
@@ -483,16 +483,16 @@
     return Math.max(0, Math.min(100, (now - start) / (stop - start) * 100));
   }
 
-  // programmesAround finds what is on a channel now, and what follows, from
+  // programsAround finds what is on a channel now, and what follows, from
   // whatever guide has been fetched. Both are null when nothing is known.
-  function programmesAround(number) {
+  function programsAround(number) {
     var out = { now: null, next: null };
     var chans = (guideData && guideData.channels) || [];
     var chan = null;
     for (var i = 0; i < chans.length; i++) if (chans[i].number === number) chan = chans[i];
     if (!chan) return out;
     var nowMs = deviceNow().getTime();
-    var progs = chan.programmes || [];
+    var progs = chan.programs || [];
     for (var j = 0; j < progs.length; j++) {
       var s = new Date(progs[j].start).getTime(), e = new Date(progs[j].stop).getTime();
       if (nowMs >= s && nowMs < e) { out.now = progs[j]; out.next = progs[j + 1] || null; break; }
@@ -783,7 +783,7 @@
 
     channels.forEach(function (c) {
       var on = tunable && c.number === current;
-      var pn = programmesAround(c.number);
+      var pn = programsAround(c.number);
       var sub = pn.now
         ? (pn.now.title || 'Untitled') + ' · until ' + formatTime(new Date(pn.now.stop))
         : (pn.next ? 'Next: ' + (pn.next.title || 'Untitled') + ' at ' + formatTime(new Date(pn.next.start)) : '');
@@ -923,7 +923,7 @@
     });
 
     var chan = channels.filter(function (c) { return c.number === guideChannel; })[0];
-    var progs = (chan && chan.programmes) || [];
+    var progs = (chan && chan.programs) || [];
     if (!progs.length) {
       $('guide-hint').textContent = '';
       // A channel with no playout is still listed, with nothing scheduled.
@@ -931,7 +931,7 @@
       list.appendChild(emptyRow('Nothing is scheduled on this channel.'));
       return;
     }
-    $('guide-hint').textContent = (chan.name || 'Channel ' + chan.number) + ' · tap a programme to tune';
+    $('guide-hint').textContent = (chan.name || 'Channel ' + chan.number) + ' · tap a program to tune';
 
     var mode = screenInfo().mode || 'tv';
     var watching = (mode === 'tv' || mode === 'guide') && current === guideChannel;
@@ -941,7 +941,7 @@
     progs.forEach(function (p) {
       var start = new Date(p.start);
       var stop = new Date(p.stop);
-      // Finished programmes are history, not a guide.
+      // Finished programs are history, not a guide.
       if (stop.getTime() <= nowMs) return;
       var day = dayLabel(start, nowMs);
       var on = nowMs >= start.getTime() && nowMs < stop.getTime();
@@ -1119,7 +1119,7 @@
 
   // --- System -------------------------------------------------------------
 
-  // kvRows fills a group with name/value rows. statusClass, where given, colours
+  // kvRows fills a group with name/value rows. statusClass, where given, colors
   // the value the way the health rows do.
   function kvRows(el, pairs) {
     el.innerHTML = '';
@@ -1348,7 +1348,7 @@
     //
     // The listing shows a single channel at a time, so any row in it
     // unambiguously means "tune this channel" -- you cannot tune to a
-    // programme that has not started, only to the channel carrying it.
+    // program that has not started, only to the channel carrying it.
     $('guide-list').addEventListener('click', function (e) {
       var row = e.target.closest ? e.target.closest('.guide-row') : null;
       if (!row || !guideChannel) return;
@@ -1467,7 +1467,7 @@
   }
 
   // iOS fires these non-standard gesture events for pinch, and older versions
-  // honour them even where touch-action would otherwise have stopped it. They
+  // honor them even where touch-action would otherwise have stopped it. They
   // are the last of the three layers described in app.css.
   function refuseZoomGestures() {
     ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (name) {

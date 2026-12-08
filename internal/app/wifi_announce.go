@@ -189,7 +189,7 @@ func (a *App) watchSetupMode() {
 			continue
 		}
 		if st.Mode != wifi.ModeSetup {
-			// Cancelled from the button: that path has already said so.
+			// Canceled from the button: that path has already said so.
 			if !a.inSetup.Load() {
 				return
 			}

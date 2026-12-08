@@ -86,9 +86,9 @@ comes from.
 * The volume deadband, including always emitting at the extremes so turning the
   knob fully down really does silence the speaker.
 * Channel band mapping with hysteresis: noise at a boundary produces exactly one
-  channel change, a deliberate sweep is honoured immediately.
+  channel change, a deliberate sweep is honored immediately.
 * Button hold detection: short press, hold firing once at the threshold while
-  still held, hold honoured on release if polling was starved, duplicate edges
+  still held, hold honored on release if polling was starved, duplicate edges
   after a reconnect ignored.
 * An end-to-end signal-chain test: twelve noisy ADC readings straddling a band
   boundary must produce one change, not twelve.
@@ -102,7 +102,7 @@ comes from.
   twice and the two are held together by a test.
 * Every corruption mode: bad version, flipped bit, truncation, oversized frame,
   dangling escape.
-* Resynchronisation: boot banners, half-transmitted frames, a second `STX` before
+* Resynchronization: boot banners, half-transmitted frames, a second `STX` before
   a terminator, byte-at-a-time delivery, `CRLF` line endings.
 
 ### The hardware link — `internal/hardware`
@@ -139,7 +139,7 @@ Driven through an in-memory pipe with a test double standing in for the firmware
 * mpv IPC against a fake server: round trips, events, error responses, garbage
   lines not killing the connection, in-flight requests unblocking when the socket
   dies.
-* Overlay ASS generation, including **colour channel order** (ASS is BGR, which is
+* Overlay ASS generation, including **color channel order** (ASS is BGR, which is
   how you end up with a blue banner) and escaping a channel name containing
   braces.
 
@@ -259,14 +259,14 @@ Honestly stated, because these are the parts to check by hand on real hardware:
 * **mpv's actual DRM/KMS output.** Command generation is tested; whether the
   picture appears on a particular television is not something a unit test can
   know. See [troubleshooting.md](troubleshooting.md#the-television-is-black).
-* **Real ALSA behaviour.** The device selection logic and the `amixer` command are
-  tested; whether a specific USB speaker honours them is not.
-* **NetworkManager's real behaviour.** Parsing and command generation are tested
+* **Real ALSA behavior.** The device selection logic and the `amixer` command are
+  tested; whether a specific USB speaker honors them is not.
+* **NetworkManager's real behavior.** Parsing and command generation are tested
   against captured output; the actual radio is not.
 * **Real 74HC595 and ADC timing.** The firmware's host tests assert the exact
   bytes clocked into the shift-register chain, but not that the parts meet
   their setup and hold times at the driver's chosen delays.
 * **That the physical wiring matches `Pins.h`.** The tests catch two pins
   claimed by different peripherals; they cannot know what is actually soldered.
-* **Long-running behaviour.** Multi-day DST transitions and week-long uptime are
+* **Long-running behavior.** Multi-day DST transitions and week-long uptime are
   simulated with the fake clock, not observed.

@@ -12,8 +12,8 @@ import (
 // no authentication, unlike the /api endpoints.
 const GuidePath = "/iptv/xmltv.xml"
 
-// Programme is one scheduled item.
-type Programme struct {
+// Program is one scheduled item.
+type Program struct {
 	Start    time.Time `json:"start"`
 	Stop     time.Time `json:"stop"`
 	Title    string    `json:"title"`
@@ -37,8 +37,8 @@ type Programme struct {
 	Still string `json:"still,omitempty"`
 }
 
-// HasCategory reports whether the guide lists the programme under name.
-func (p Programme) HasCategory(name string) bool {
+// HasCategory reports whether the guide lists the program under name.
+func (p Program) HasCategory(name string) bool {
 	for _, c := range p.Categories {
 		if strings.EqualFold(c, name) {
 			return true
@@ -47,14 +47,14 @@ func (p Programme) HasCategory(name string) bool {
 	return false
 }
 
-// Duration is how long the programme runs.
-func (p Programme) Duration() time.Duration { return p.Stop.Sub(p.Start) }
+// Duration is how long the program runs.
+func (p Program) Duration() time.Duration { return p.Stop.Sub(p.Start) }
 
 // XMLTV is a parsed guide document, before it is paired with a channel lineup.
 type XMLTV struct {
-	// Programmes are grouped by the XMLTV channel id that carries them, in
+	// Programs are grouped by the XMLTV channel id that carries them, in
 	// start order.
-	Programmes map[string][]Programme
+	Programs map[string][]Program
 	// Numbers maps an XMLTV channel id to the bare channel number ErsatzTV
 	// publishes as one of its display names. It is the fallback join key for a
 	// playlist entry with no tvg-id.
@@ -65,14 +65,14 @@ type XMLTV struct {
 type GuideChannel struct {
 	Number string `json:"number"`
 	Name   string `json:"name"`
-	// Programmes may be empty: a channel with no playout has nothing scheduled,
+	// Programs may be empty: a channel with no playout has nothing scheduled,
 	// and saying so is more useful than omitting the channel.
-	Programmes []Programme `json:"programmes"`
+	Programs []Program `json:"programs"`
 }
 
 // Guide is the channel lineup paired with its schedule.
 type Guide struct {
-	// From and Until bound the window the programmes were selected for.
+	// From and Until bound the window the programs were selected for.
 	From     time.Time      `json:"from"`
 	Until    time.Time      `json:"until"`
 	Channels []GuideChannel `json:"channels"`
@@ -80,8 +80,8 @@ type Guide struct {
 
 // xmltv document shapes. Only the fields Timeblaster shows are decoded.
 type xmltvDoc struct {
-	Channels   []xmltvChannel   `xml:"channel"`
-	Programmes []xmltvProgramme `xml:"programme"`
+	Channels []xmltvChannel `xml:"channel"`
+	Programs []xmltvProgram `xml:"programme"`
 }
 
 type xmltvChannel struct {
@@ -89,7 +89,7 @@ type xmltvChannel struct {
 	DisplayNames []string `xml:"display-name"`
 }
 
-type xmltvProgramme struct {
+type xmltvProgram struct {
 	Start      string         `xml:"start,attr"`
 	Stop       string         `xml:"stop,attr"`
 	Channel    string         `xml:"channel,attr"`
@@ -125,7 +125,7 @@ var xmltvLayouts = []string{"20060102150405 -0700", "20060102150405"}
 
 // ParseXMLTV decodes an XMLTV guide document.
 //
-// A programme with an unparseable or reversed time range is skipped rather than
+// A program with an unparseable or reversed time range is skipped rather than
 // failing the whole guide: one malformed entry should cost that entry, not the
 // television listing.
 func ParseXMLTV(body []byte) (XMLTV, error) {
@@ -135,15 +135,15 @@ func ParseXMLTV(body []byte) (XMLTV, error) {
 	}
 
 	out := XMLTV{
-		Programmes: make(map[string][]Programme, len(doc.Channels)),
-		Numbers:    make(map[string]string, len(doc.Channels)),
+		Programs: make(map[string][]Program, len(doc.Channels)),
+		Numbers:  make(map[string]string, len(doc.Channels)),
 	}
 	for _, c := range doc.Channels {
 		if n := bareNumber(c.DisplayNames); n != "" {
 			out.Numbers[c.ID] = n
 		}
 	}
-	for _, p := range doc.Programmes {
+	for _, p := range doc.Programs {
 		start, ok := parseXMLTVTime(p.Start)
 		if !ok {
 			continue
@@ -158,7 +158,7 @@ func ParseXMLTV(body []byte) (XMLTV, error) {
 				cats = append(cats, c)
 			}
 		}
-		prog := Programme{
+		prog := Program{
 			Start:    start,
 			Stop:     stop,
 			Title:    strings.TrimSpace(p.Title),
@@ -184,11 +184,11 @@ func ParseXMLTV(body []byte) (XMLTV, error) {
 				prog.Episode = strings.TrimSpace(e.Value)
 			}
 		}
-		out.Programmes[p.Channel] = append(out.Programmes[p.Channel], prog)
+		out.Programs[p.Channel] = append(out.Programs[p.Channel], prog)
 	}
-	for id := range out.Programmes {
-		sort.SliceStable(out.Programmes[id], func(i, j int) bool {
-			return out.Programmes[id][i].Start.Before(out.Programmes[id][j].Start)
+	for id := range out.Programs {
+		sort.SliceStable(out.Programs[id], func(i, j int) bool {
+			return out.Programs[id][i].Start.Before(out.Programs[id][j].Start)
 		})
 	}
 	return out, nil
@@ -241,11 +241,11 @@ func bareNumber(names []string) string {
 //
 // The lineup is authoritative. Every channel the playlist lists gets an entry,
 // with an empty schedule when ErsatzTV has nothing planned for it -- XMLTV only
-// publishes channels that have programmes, so building the guide from it alone
+// publishes channels that have programs, so building the guide from it alone
 // would silently drop a channel that had just been added and not yet scheduled,
 // which looks indistinguishable from the guide being broken.
 //
-// Programmes are those overlapping [from, until): one that started before the
+// Programs are those overlapping [from, until): one that started before the
 // window is included while it is still running, because what is on now is the
 // first thing anybody looks for.
 func MergeGuide(chs []Channel, x XMLTV, from, until time.Time) Guide {
@@ -257,17 +257,17 @@ func MergeGuide(chs []Channel, x XMLTV, from, until time.Time) Guide {
 	g := Guide{From: from, Until: until, Channels: make([]GuideChannel, 0, len(chs))}
 	for _, ch := range chs {
 		id := ch.GuideID
-		if _, ok := x.Programmes[id]; !ok {
+		if _, ok := x.Programs[id]; !ok {
 			// No tvg-id, or one the guide does not carry: fall back to the
 			// channel number, which ErsatzTV publishes as a display name.
 			if alt, ok := byNumber[ch.Number]; ok {
 				id = alt
 			}
 		}
-		gc := GuideChannel{Number: ch.Number, Name: ch.Name, Programmes: []Programme{}}
-		for _, p := range x.Programmes[id] {
+		gc := GuideChannel{Number: ch.Number, Name: ch.Name, Programs: []Program{}}
+		for _, p := range x.Programs[id] {
 			if p.Stop.After(from) && p.Start.Before(until) {
-				gc.Programmes = append(gc.Programmes, p)
+				gc.Programs = append(gc.Programs, p)
 			}
 		}
 		g.Channels = append(g.Channels, gc)

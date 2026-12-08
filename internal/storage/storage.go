@@ -66,7 +66,7 @@ type Store interface {
 // DB is the SQLite-backed Store.
 type DB struct {
 	db   *sql.DB
-	mu   sync.Mutex // serialises writes; SQLite allows one writer at a time
+	mu   sync.Mutex // serializes writes; SQLite allows one writer at a time
 	path string
 }
 

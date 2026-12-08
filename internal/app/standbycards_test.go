@@ -21,15 +21,15 @@ func at(day, hour, minute int) time.Time {
 	return time.Date(2026, 12, day, hour, minute, 0, 0, cardsLoc)
 }
 
-func prog(title string, start time.Time, length time.Duration, cats ...string) ersatztv.Programme {
-	p := ersatztv.Programme{Title: title, Start: start, Stop: start.Add(length), Categories: cats}
+func prog(title string, start time.Time, length time.Duration, cats ...string) ersatztv.Program {
+	p := ersatztv.Program{Title: title, Start: start, Stop: start.Add(length), Categories: cats}
 	if len(cats) > 0 {
 		p.Category = cats[0]
 	}
 	return p
 }
 
-func film(title string, start time.Time, length time.Duration) ersatztv.Programme {
+func film(title string, start time.Time, length time.Duration) ersatztv.Program {
 	p := prog(title, start, length, "Movie", "Fantasy")
 	p.Year, p.Rating, p.Poster = "2001", "PG", "http://etv/iptv/artwork/posters/"+strings.ReplaceAll(title, " ", "")+".jpg"
 	return p
@@ -49,9 +49,9 @@ func TestStandbyCardsShowEachChannelOnNowThenLater(t *testing.T) {
 	song.SubTitle = "A Common Disaster"
 	wire := prog("The Wire", at(13, 21, 0).Add(11*time.Second), time.Hour, "Series", "Crime")
 	g := ersatztv.Guide{Channels: []ersatztv.GuideChannel{
-		{Number: "1", Name: "Crime TV", Programmes: []ersatztv.Programme{show, wire}},
-		{Number: "3", Name: "Music TV", Programmes: []ersatztv.Programme{song}},
-		{Number: "4", Name: "Spooky TV", Programmes: []ersatztv.Programme{
+		{Number: "1", Name: "Crime TV", Programs: []ersatztv.Program{show, wire}},
+		{Number: "3", Name: "Music TV", Programs: []ersatztv.Program{song}},
+		{Number: "4", Name: "Spooky TV", Programs: []ersatztv.Program{
 			prog("Goosebumps", at(8, 19, 30), 30*time.Minute, "Series"),
 			film("Backrooms", at(8, 21, 0), 110*time.Minute),
 			film("Freaky Friday", at(9, 21, 0), 97*time.Minute),
@@ -93,7 +93,7 @@ func TestStandbyCardsShowEachChannelOnNowThenLater(t *testing.T) {
 func TestStandbyCardsGroupAMarathon(t *testing.T) {
 	now := at(8, 19, 0)
 	start := at(12, 10, 0)
-	var films []ersatztv.Programme
+	var films []ersatztv.Program
 	for i, title := range []string{
 		"Harry Potter and the Sorcerer's Stone",
 		"Harry Potter and the Chamber of Secrets",
@@ -106,7 +106,7 @@ func TestStandbyCardsGroupAMarathon(t *testing.T) {
 		film("Jeepers Creepers", at(10, 21, 0), 90*time.Minute),
 		film("Freaky Friday", at(10, 22, 40), 97*time.Minute),
 		film("Backrooms", at(11, 0, 30), 110*time.Minute))
-	g := ersatztv.Guide{Channels: []ersatztv.GuideChannel{{Number: "3", Name: "Music TV", Programmes: films}}}
+	g := ersatztv.Guide{Channels: []ersatztv.GuideChannel{{Number: "3", Name: "Music TV", Programs: films}}}
 	r := sundayRules()
 	r.LaterMax = 10
 
@@ -157,12 +157,12 @@ func TestSeriesName(t *testing.T) {
 
 func TestStandbyCardsLaterIsOnePerTitleAndCapped(t *testing.T) {
 	now := at(8, 12, 0)
-	var ps []ersatztv.Programme
+	var ps []ersatztv.Program
 	for d := 8; d <= 20; d++ {
 		ps = append(ps, film("Backrooms", at(d, 21, 0), 110*time.Minute))
 	}
 	ps = append(ps, film("Freaky Friday", at(9, 9, 0), 97*time.Minute))
-	g := ersatztv.Guide{Channels: []ersatztv.GuideChannel{{Number: "4", Programmes: ps}}}
+	g := ersatztv.Guide{Channels: []ersatztv.GuideChannel{{Number: "4", Programs: ps}}}
 
 	cards := standbyCards(g, now, standbyRules{LaterDays: 7, LaterMax: 5})
 	if len(cards) != 2 || cards[0].Title != "Backrooms" || cards[0].When != "Tonight 9:00 PM" ||
@@ -176,7 +176,7 @@ func TestStandbyCardsLaterIsOnePerTitleAndCapped(t *testing.T) {
 
 func TestStandbyCardsSayWhatIsNextOnAChannelWithAGap(t *testing.T) {
 	now := at(8, 19, 42)
-	g := ersatztv.Guide{Channels: []ersatztv.GuideChannel{{Number: "2", Programmes: []ersatztv.Programme{
+	g := ersatztv.Guide{Channels: []ersatztv.GuideChannel{{Number: "2", Programs: []ersatztv.Program{
 		prog("The Joy of Painting", at(8, 20, 0), 30*time.Minute, "Series"),
 	}}}}
 	cards := standbyCards(g, now, standbyRules{LaterDays: 7, LaterMax: 5})
@@ -322,8 +322,8 @@ func TestStandbyCardPosterIsShownAsAnOverlay(t *testing.T) {
 	p := film("Backrooms", now.Add(-10*time.Minute), time.Hour)
 	p.Poster = "http://127.0.0.1:8409/iptv/artwork/posters/abc.png?v=1"
 	h.etv.SetGuide(ersatztv.XMLTV{
-		Programmes: map[string][]ersatztv.Programme{"C1": {p}},
-		Numbers:    map[string]string{"C1": "1"},
+		Programs: map[string][]ersatztv.Program{"C1": {p}},
+		Numbers:  map[string]string{"C1": "1"},
 	})
 
 	if err := h.app.media.ShowNoChannel(ctx); err != nil {

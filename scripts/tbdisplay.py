@@ -91,12 +91,12 @@ class Canvas:
         self.w, self.h = width, height
         self.px = bytearray(bytes(background) * (width * height))
 
-    def set(self, x, y, colour):
+    def set(self, x, y, color):
         if 0 <= x < self.w and 0 <= y < self.h:
             i = (y * self.w + x) * 3
-            self.px[i:i + 3] = bytes(colour)
+            self.px[i:i + 3] = bytes(color)
 
-    def rect(self, x, y, w, h, colour):
+    def rect(self, x, y, w, h, color):
         # Filled with one slice assignment per row rather than a call per pixel.
         # This runs on a Raspberry Pi during boot, where the naive version costs
         # seconds on a 1080p screen and the splash arrives after the thing it is
@@ -105,12 +105,12 @@ class Canvas:
         x1, y1 = min(self.w, x + w), min(self.h, y + h)
         if x1 <= x0 or y1 <= y0:
             return
-        span = bytes(colour) * (x1 - x0)
+        span = bytes(color) * (x1 - x0)
         for yy in range(y0, y1):
             i = (yy * self.w + x0) * 3
             self.px[i:i + len(span)] = span
 
-    def rounded_rect(self, x, y, w, h, radius, colour):
+    def rounded_rect(self, x, y, w, h, radius, color):
         r2 = radius * radius
         for yy in range(y, y + h):
             for xx in range(x, x + w):
@@ -118,15 +118,15 @@ class Canvas:
                 cx = x + radius if xx < x + radius else (x + w - 1 - radius if xx > x + w - 1 - radius else xx)
                 cy = y + radius if yy < y + radius else (y + h - 1 - radius if yy > y + h - 1 - radius else yy)
                 if (xx - cx) ** 2 + (yy - cy) ** 2 <= r2:
-                    self.set(xx, yy, colour)
+                    self.set(xx, yy, color)
 
-    def circle(self, cx, cy, r, colour):
+    def circle(self, cx, cy, r, color):
         for yy in range(cy - r, cy + r + 1):
             for xx in range(cx - r, cx + r + 1):
                 if (xx - cx) ** 2 + (yy - cy) ** 2 <= r * r:
-                    self.set(xx, yy, colour)
+                    self.set(xx, yy, color)
 
-    def polygon(self, points, colour):
+    def polygon(self, points, color):
         """Fill a closed polygon given as a sequence of (x, y).
 
         A scanline fill with the even-odd rule. It exists because the splat in
@@ -146,23 +146,23 @@ class Canvas:
         n = len(points)
 
         for y in range(top, bottom + 1):
-            centre = y + 0.5
+            center = y + 0.5
             crossings = []
             for i in range(n):
                 x1, y1 = points[i]
                 x2, y2 = points[(i + 1) % n]
                 # Half-open comparison, so a vertex exactly on the scanline is
                 # counted once rather than zero or twice.
-                if (y1 <= centre < y2) or (y2 <= centre < y1):
-                    crossings.append(x1 + (centre - y1) / (y2 - y1) * (x2 - x1))
+                if (y1 <= center < y2) or (y2 <= center < y1):
+                    crossings.append(x1 + (center - y1) / (y2 - y1) * (x2 - x1))
             crossings.sort()
             for i in range(0, len(crossings) - 1, 2):
                 left = int(math.ceil(crossings[i] - 0.5))
                 right = int(math.floor(crossings[i + 1] - 0.5))
                 if right >= left:
-                    self.rect(left, y, right - left + 1, 1, colour)
+                    self.rect(left, y, right - left + 1, 1, color)
 
-    def text(self, s, x, y, scale, colour, spacing=1):
+    def text(self, s, x, y, scale, color, spacing=1):
         """Draw s with its top-left corner at (x, y). Returns the width drawn."""
         cursor = x
         for ch in s.upper():
@@ -170,7 +170,7 @@ class Canvas:
             for row, bits in enumerate(glyph):
                 for col, bit in enumerate(bits):
                     if bit == '1':
-                        self.rect(cursor + col * scale, y + row * scale, scale, scale, colour)
+                        self.rect(cursor + col * scale, y + row * scale, scale, scale, color)
             cursor += (GLYPH_W + spacing) * scale
         return cursor - x - spacing * scale
 
@@ -180,14 +180,14 @@ class Canvas:
             return 0
         return len(s) * (GLYPH_W + spacing) * scale - spacing * scale
 
-    def center_text(self, s, y, scale, colour, spacing=1):
+    def center_text(self, s, y, scale, color, spacing=1):
         w = self.text_width(s, scale, spacing)
-        self.text(s, (self.w - w) // 2, y, scale, colour, spacing)
+        self.text(s, (self.w - w) // 2, y, scale, color, spacing)
 
-    def scanlines(self, colour=(10, 13, 11), step=4):
+    def scanlines(self, color=(10, 13, 11), step=4):
         """A faint horizontal texture, because this is a 1990s television."""
         for y in range(0, self.h, step):
-            self.rect(0, y, self.w, 1, colour)
+            self.rect(0, y, self.w, 1, color)
 
     # --- Output --------------------------------------------------------------
 

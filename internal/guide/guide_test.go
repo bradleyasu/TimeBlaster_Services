@@ -21,8 +21,8 @@ var et = time.FixedZone("EDT", -4*3600)
 // at is a time today in EDT.
 func at(h, m int) time.Time { return time.Date(2026, 10, 24, h, m, 0, 0, et) }
 
-func prog(title string, h0, m0, h1, m1 int) ersatztv.Programme {
-	return ersatztv.Programme{Title: title, Start: at(h0, m0), Stop: at(h1, m1)}
+func prog(title string, h0, m0, h1, m1 int) ersatztv.Program {
+	return ersatztv.Program{Title: title, Start: at(h0, m0), Stop: at(h1, m1)}
 }
 
 func lineup(n int) []ersatztv.GuideChannel {
@@ -30,7 +30,7 @@ func lineup(n int) []ersatztv.GuideChannel {
 	for i := 1; i <= n; i++ {
 		out = append(out, ersatztv.GuideChannel{
 			Number: fmt.Sprint(i), Name: fmt.Sprintf("Channel %d", i),
-			Programmes: []ersatztv.Programme{prog(fmt.Sprintf("Show %d", i), 21, 0, 22, 0)},
+			Programs: []ersatztv.Program{prog(fmt.Sprintf("Show %d", i), 21, 0, 22, 0)},
 		})
 	}
 	return out
@@ -61,7 +61,7 @@ func TestTheGridStartsAtTheHalfHourAndSpansNinetyMinutes(t *testing.T) {
 	}
 }
 
-func TestAProgrammeThatBeganEarlierIsMarked(t *testing.T) {
+func TestAProgramThatBeganEarlierIsMarked(t *testing.T) {
 	// 9:00-10:00, seen at 9:42: the grid starts at 9:30, so the cell starts at
 	// the grid's left edge with the old guide's arrow.
 	ass := Render(Frame{Now: at(21, 42), Channels: lineup(1)})
@@ -70,24 +70,24 @@ func TestAProgrammeThatBeganEarlierIsMarked(t *testing.T) {
 	}
 }
 
-func TestProgrammesOutsideTheWindowAreNotDrawn(t *testing.T) {
-	ch := ersatztv.GuideChannel{Number: "1", Name: "A", Programmes: []ersatztv.Programme{
+func TestProgramsOutsideTheWindowAreNotDrawn(t *testing.T) {
+	ch := ersatztv.GuideChannel{Number: "1", Name: "A", Programs: []ersatztv.Program{
 		prog("Gone", 19, 0, 20, 0),
 		prog("Now", 21, 30, 22, 0),
 		prog("Tomorrow", 23, 30, 23, 59),
 	}}
 	ass := Render(Frame{Now: at(21, 42), Channels: []ersatztv.GuideChannel{ch}})
 	if len(lines(ass, "Gone")) != 0 || len(lines(ass, "Tomorrow")) != 0 {
-		t.Error("a programme outside the window was drawn")
+		t.Error("a program outside the window was drawn")
 	}
 	if len(lines(ass, "}Now")) == 0 {
-		t.Error("the programme on now is missing")
+		t.Error("the program on now is missing")
 	}
 }
 
 func TestLongTitlesAreCutToFitTheirCell(t *testing.T) {
 	long := strings.Repeat("Extraordinarily Long Title ", 5)
-	ch := ersatztv.GuideChannel{Number: "1", Name: "A", Programmes: []ersatztv.Programme{prog(long, 21, 30, 22, 0)}}
+	ch := ersatztv.GuideChannel{Number: "1", Name: "A", Programs: []ersatztv.Program{prog(long, 21, 30, 22, 0)}}
 	ass := Render(Frame{Now: at(21, 42), Channels: []ersatztv.GuideChannel{ch}})
 	cell := lines(ass, "Extraordinarily")
 	// The cell row and the "now on" panel both show it.
@@ -111,7 +111,7 @@ func TestLongTitlesAreCutToFitTheirCell(t *testing.T) {
 
 func TestTitlesCannotInjectMarkup(t *testing.T) {
 	// Titles come from ErsatzTV's library, not from us.
-	ch := ersatztv.GuideChannel{Number: "1", Name: "A", Programmes: []ersatztv.Programme{
+	ch := ersatztv.GuideChannel{Number: "1", Name: "A", Programs: []ersatztv.Program{
 		prog(`Evil {\fs400}`, 21, 30, 22, 0)}}
 	ass := Render(Frame{Now: at(21, 42), Channels: []ersatztv.GuideChannel{ch}})
 	if strings.Contains(ass, `{\fs400}`) {
@@ -122,7 +122,7 @@ func TestTitlesCannotInjectMarkup(t *testing.T) {
 func TestTheCornerChannelIsHighlighted(t *testing.T) {
 	ass := Render(Frame{Now: at(21, 42), Channels: lineup(3), Playing: "2"})
 	if len(lines(ass, assColor(colHighlight))) == 0 {
-		t.Error("no programme cell is highlighted")
+		t.Error("no program cell is highlighted")
 	}
 	if len(lines(ass, "}NOW ON 2  CHANNEL 2")) != 1 {
 		t.Errorf("the panel does not name the corner channel:\n%s", ass)
@@ -413,7 +413,7 @@ func TestListingsWithNothingOnNowAreReadAgainSoon(t *testing.T) {
 	// long after the new schedule was ready.
 	f := newFixture(t, 3)
 	for i := range f.tv.guide.Channels {
-		f.tv.guide.Channels[i].Programmes = []ersatztv.Programme{prog("Last week", 9, 0, 10, 0)}
+		f.tv.guide.Channels[i].Programs = []ersatztv.Program{prog("Last week", 9, 0, 10, 0)}
 	}
 	f.m.Activate()
 	ctx := context.Background()
@@ -468,7 +468,7 @@ func (f *fixture) lastDraw() string {
 
 func TestTheCornerSaysTuningUntilThePictureArrives(t *testing.T) {
 	// mpv holds the old channel's last frame until the new one decodes. Under
-	// the new channel's listing, that frozen frame is the wrong programme.
+	// the new channel's listing, that frozen frame is the wrong program.
 	f := newFixture(t, 3)
 	f.m.Activate()
 	_ = f.m.SelectBand(context.Background(), 2)
@@ -552,9 +552,9 @@ func TestALongDescriptionEndsWithAnEllipsis(t *testing.T) {
 	}
 }
 
-func panelFrame(p ersatztv.Programme) Frame {
+func panelFrame(p ersatztv.Program) Frame {
 	return Frame{Now: at(22, 30), Playing: "1", Channels: []ersatztv.GuideChannel{
-		{Number: "1", Name: "Crime TV", Programmes: []ersatztv.Programme{p}}}}
+		{Number: "1", Name: "Crime TV", Programs: []ersatztv.Program{p}}}}
 }
 
 func TestThePanelShowsTheEpisodeAndItsSynopsis(t *testing.T) {
@@ -607,13 +607,13 @@ func TestTheSynopsisNeverRunsIntoTheTimeSlot(t *testing.T) {
 	}
 }
 
-func TestAProgrammeWithoutASynopsisShowsJustItsTitle(t *testing.T) {
+func TestAProgramWithoutASynopsisShowsJustItsTitle(t *testing.T) {
 	// Most music videos: a title and a song, no synopsis.
 	p := prog("JawbreakerVEVO", 22, 28, 22, 32)
 	p.SubTitle = "Fireman"
 	ass := Render(panelFrame(p))
 	if n := len(lines(ass, fmt.Sprintf("\\fs%d\\b0\\c%s", descSize, assColor(colText)))); n != 0 {
-		t.Errorf("%d synopsis lines for a programme without one", n)
+		t.Errorf("%d synopsis lines for a program without one", n)
 	}
 	if len(lines(ass, "}\"Fireman\"")) != 1 {
 		t.Error("the song title is missing")
@@ -621,7 +621,7 @@ func TestAProgrammeWithoutASynopsisShowsJustItsTitle(t *testing.T) {
 }
 
 func TestListingsAreReadFromTheGridsFirstColumn(t *testing.T) {
-	// At 9:42 the grid starts at 9:30. A programme that ran 9:00-9:35 is
+	// At 9:42 the grid starts at 9:30. A program that ran 9:00-9:35 is
 	// finished, but still belongs in the first column; asking for listings
 	// from now left that part of the grid empty.
 	f := newFixture(t, 3)
@@ -632,7 +632,7 @@ func TestListingsAreReadFromTheGridsFirstColumn(t *testing.T) {
 	}
 }
 
-// shapes returns the vector drawings in an overlay, by colour.
+// shapes returns the vector drawings in an overlay, by color.
 func shapes(ass, color string) []string {
 	var out []string
 	for _, l := range strings.Split(ass, "\n") {
@@ -672,7 +672,7 @@ func TestTheWiFiSymbolShowsTheConnection(t *testing.T) {
 	}
 	// Connected: drawn in the accent; disconnected: dimmed.
 	if n := len(shapes(on, colAccent)) - len(shapes(off, colAccent)); n < 3 {
-		t.Errorf("the connected symbol is not in the accent colour (%d more accent shapes)", n)
+		t.Errorf("the connected symbol is not in the accent color (%d more accent shapes)", n)
 	}
 }
 
@@ -730,9 +730,9 @@ func ys(drawing string) []float64 {
 	return out
 }
 
-func TestTheWiFiSymbolIsCentredOnTheClock(t *testing.T) {
+func TestTheWiFiSymbolIsCenteredOnTheClock(t *testing.T) {
 	// Measured on the television, the clock's digits span rows 22 to 42. The
-	// symbol is centred on them and about as tall.
+	// symbol is centered on them and about as tall.
 	ass := Render(Frame{Now: at(14, 47), Channels: lineup(1), WiFi: true}) // no channel highlighted
 	var top, bottom float64 = 1e9, -1e9
 	for _, d := range shapes(ass, colAccent) {
@@ -741,7 +741,7 @@ func TestTheWiFiSymbolIsCentredOnTheClock(t *testing.T) {
 		}
 	}
 	if mid := (top + bottom) / 2; mid < clockMidY-1 || mid > clockMidY+1 {
-		t.Errorf("the symbol is centred on row %.1f, the clock on %d", mid, clockMidY)
+		t.Errorf("the symbol is centered on row %.1f, the clock on %d", mid, clockMidY)
 	}
 	if h := bottom - top; h < 18 || h > 26 {
 		t.Errorf("the symbol is %.0f tall against digits of about 20", h)

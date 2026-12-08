@@ -10,13 +10,13 @@ import (
 
 // Scanner extracts TB1 frames from a byte stream.
 //
-// The resynchronisation rule is the important part: everything before an STX is
+// The resynchronization rule is the important part: everything before an STX is
 // discarded. When the Nano resets mid-frame, or the port is reopened part-way
 // through a transmission, the reader silently realigns on the next frame instead
 // of emitting a corrupted message or, worse, staying permanently out of step.
 type Scanner struct {
 	sc *bufio.Scanner
-	// Discarded counts bytes thrown away during resynchronisation. A steadily
+	// Discarded counts bytes thrown away during resynchronization. A steadily
 	// climbing count is a useful health signal: it means line noise or a peer
 	// that is not speaking TB1.
 	Discarded int

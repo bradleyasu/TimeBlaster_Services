@@ -185,7 +185,7 @@ func TestPing(t *testing.T) {
 	}
 
 	// A server that is listening but not ready must fail the ping, because that is
-	// exactly the state ErsatzTV is in while it initialises.
+	// exactly the state ErsatzTV is in while it initializes.
 	bad, _ := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(503) })
 	if err := bad.Ping(context.Background()); !errors.Is(err, ErrUnavailable) {
 		t.Errorf("got %v", err)

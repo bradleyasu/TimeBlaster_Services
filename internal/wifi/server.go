@@ -35,7 +35,7 @@ type Server struct {
 	// flasher is set once, before Listen, by EnableFirmwareFlashing.
 	flasher *firmwareFlasher
 
-	// netOp serialises everything that changes the network: entering and
+	// netOp serializes everything that changes the network: entering and
 	// leaving setup mode, and joining. Each runs whole or not at all.
 	netOp sync.Mutex
 
@@ -67,7 +67,7 @@ func NewServer(cfg config.WiFi, runner system.CommandRunner, clock system.Clock,
 // before Listen.
 func (s *Server) SetAppURL(u string) { s.portal.SetAppURL(u) }
 
-// Listen serves the helper RPC until the context is cancelled.
+// Listen serves the helper RPC until the context is canceled.
 func (s *Server) Listen(ctx context.Context) error {
 	if err := os.MkdirAll(filepath.Dir(s.cfg.HelperSocket), 0o755); err != nil {
 		return fmt.Errorf("wifi: creating the socket directory: %w", err)
@@ -417,7 +417,7 @@ func (s *Server) exitSetup(ctx context.Context) error {
 	s.portal.Stop()
 	s.teardownAP(ctx)
 
-	// Put the interface back to automatic behaviour, preferring the network that
+	// Put the interface back to automatic behavior, preferring the network that
 	// was active before setup mode.
 	if previous != "" {
 		if _, err := s.runner.Run(ctx, "nmcli", "connection", "up", previous); err == nil {
@@ -450,7 +450,7 @@ func (s *Server) teardownAP(ctx context.Context) {
 // credentials are still on disk and we simply bring them back up. A failed
 // attempt can therefore never strand the device on a network it cannot reach.
 func (s *Server) Connect(ctx context.Context, ssid, passphrase string, hidden bool) (ConnectResult, error) {
-	// One network change at a time. Cancelling setup from the button while an
+	// One network change at a time. Canceling setup from the button while an
 	// attempt is under way would otherwise bring up the old network in the
 	// middle of joining the new one, and leave neither.
 	s.netOp.Lock()
@@ -569,7 +569,7 @@ func (s *Server) rollback(ctx context.Context, previous string, wasSetup bool) b
 // clearSetupState returns the helper to normal mode without touching the
 // network, which the caller has already dealt with.
 //
-// Cancelling the setup context also stops the expiry goroutine watching the
+// Canceling the setup context also stops the expiry goroutine watching the
 // old setup window; without that, every retry left one behind.
 func (s *Server) clearSetupState() {
 	s.mu.Lock()

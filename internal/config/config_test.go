@@ -163,7 +163,7 @@ func TestValidateFieldRanges(t *testing.T) {
 		{"bad stream format", func(c *Config) { c.ErsatzTV.StreamFormat = "rtsp" }, "stream_format"},
 		{"empty mpv socket", func(c *Config) { c.MPV.IPCSocket = "" }, "ipc_socket"},
 		{"overlay format without verb", func(c *Config) { c.Overlay.TextFormat = "CHANNEL" }, "text_format"},
-		{"overlay bad colour", func(c *Config) { c.Overlay.Color = "green" }, "color"},
+		{"overlay bad color", func(c *Config) { c.Overlay.Color = "green" }, "color"},
 		{"overlay bad position", func(c *Config) { c.Overlay.Position = "middle-ish" }, "position"},
 		{"ssid too long", func(c *Config) { c.WiFi.SetupSSID = strings.Repeat("x", 33) }, "setup_ssid"},
 		{"one channel mark", func(c *Config) { c.Input.ChannelMarks = []int{900} }, "channel_marks"},
@@ -219,7 +219,7 @@ func TestValidateFieldRanges(t *testing.T) {
 func TestOverlayValidationSkippedWhenDisabled(t *testing.T) {
 	cfg := Default()
 	cfg.Overlay.Enabled = false
-	cfg.Overlay.Color = "not a colour"
+	cfg.Overlay.Color = "not a color"
 	cfg.Overlay.FontSize = 0
 	if err := cfg.Validate(); err != nil {
 		t.Errorf("a disabled overlay should not be validated: %v", err)

@@ -21,7 +21,7 @@ import (
 
 // This file holds every cross-subsystem policy decision in the device. It is
 // deliberately the only place where "a knob moved" becomes "change the channel"
-// and "a button was pressed" becomes "stop the alarm", so the behaviour of the
+// and "a button was pressed" becomes "stop the alarm", so the behavior of the
 // physical hardware can be read end to end without chasing callbacks.
 
 // --- physical input ----------------------------------------------------------
@@ -124,7 +124,7 @@ func (a *App) OnButton(ev input.ButtonEvent) {
 	case protocol.ButtonWiFi:
 		a.handleWiFiButton(ev)
 	default:
-		a.log.Debug("press of an unrecognised button", "button", ev.Name, "action", ev.Action.String())
+		a.log.Debug("press of an unrecognized button", "button", ev.Name, "action", ev.Action.String())
 	}
 }
 
@@ -259,12 +259,12 @@ func (a *App) handleWiFiButton(ev input.ButtonEvent) {
 		return
 	}
 
-	// Held again while in setup mode: the way back. Setup is cancelled and the
+	// Held again while in setup mode: the way back. Setup is canceled and the
 	// Timeblaster rejoins the network it was on, so there is always a physical
 	// way out -- no waiting for the timeout, and never a reason to open the
 	// case for the Ethernet port.
 	if a.inSetup.Load() {
-		a.log.Warn("Wi-Fi button held during setup; cancelling setup and rejoining the saved network",
+		a.log.Warn("Wi-Fi button held during setup; canceling setup and rejoining the saved network",
 			"held", ev.Held.Round(time.Millisecond))
 		a.flashNanoText("bAcK", 3*time.Second)
 		go func() {
@@ -421,7 +421,7 @@ func (a *App) runAlarmIndicator(ctx context.Context) error {
 
 // --- hardware link -----------------------------------------------------------
 
-// LinkUp resynchronises derived state when the Nano appears.
+// LinkUp resynchronizes derived state when the Nano appears.
 func (a *App) LinkUp(device string) {
 	a.log.Info("Nano link established", "device", device)
 

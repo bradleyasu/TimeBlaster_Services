@@ -41,7 +41,7 @@ func TestScannerReadsFrames(t *testing.T) {
 	}
 }
 
-func TestScannerResynchronisesAfterGarbage(t *testing.T) {
+func TestScannerResynchronizesAfterGarbage(t *testing.T) {
 	// The Nano's boot banner, a partially transmitted frame, then a good one.
 	var buf bytes.Buffer
 	buf.WriteString("ESP-ROM:esp32s3-20210327\r\nrst:0x1 (POWERON)\r\n")
@@ -60,7 +60,7 @@ func TestScannerResynchronisesAfterGarbage(t *testing.T) {
 		types = append(types, m.Type)
 	}
 	if len(types) != 2 || types[0] != protocol.TypeHello || types[1] != protocol.TypePot {
-		t.Fatalf("resynchronisation failed: %v", types)
+		t.Fatalf("resynchronization failed: %v", types)
 	}
 	if sc.Discarded == 0 {
 		t.Error("discarded byte count should have advanced")
@@ -143,7 +143,7 @@ func TestScannerCountsOversizedUnterminatedRuns(t *testing.T) {
 
 func TestScannerTruncatedFrameFollowedByNewFrame(t *testing.T) {
 	// STX, some bytes, then another STX with no newline in between: the first is
-	// abandoned in favour of the newer one.
+	// abandoned in favor of the newer one.
 	var buf bytes.Buffer
 	buf.WriteByte(protocol.STX)
 	buf.WriteString("TB1|1|PO")

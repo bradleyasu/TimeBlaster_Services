@@ -98,7 +98,7 @@ func HDMIOffersSize(drmRoot, size string) bool {
 
 // WatchHDMI calls onConnect each time a television appears on HDMI -- plugged
 // in, or switched on -- having been absent. It polls every interval until ctx
-// is cancelled, and always returns ctx.Err().
+// is canceled, and always returns ctx.Err().
 //
 // A connection must be seen on two polls running before it counts, so a
 // television that flickers its hotplug line while it powers up is one

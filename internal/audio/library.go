@@ -311,7 +311,7 @@ const FallbackToneID = "builtin-fallback"
 // WriteFallbackTone generates a short alarm tone as a 16-bit mono WAV at path.
 //
 // Generating audio in Go is normally the wrong call — decoding MP3 certainly is —
-// but a few seconds of synthesised beeping is trivial, has no dependencies, and
+// but a few seconds of synthesized beeping is trivial, has no dependencies, and
 // guarantees the Timeblaster makes a noise even if every sound file is missing or
 // corrupt. That guarantee is worth more than the fifty lines it costs.
 func WriteFallbackTone(path string) (Sound, error) {

@@ -226,7 +226,7 @@ void protocolPoll(void (*handler)(const Message&)) {
       continue;
     }
     if (!inFrame) {
-      continue;   // resynchronising
+      continue;   // resynchronizing
     }
 
     if (c == PROTOCOL_ETX) {

@@ -88,7 +88,7 @@ func (s *Server) RemoteStatusNow(ctx context.Context) (RemoteStatus, error) {
 //
 // Running, the output is a few "Key: value" lines. Stopped, it is a single line
 // saying so and nothing else -- no account information at all, which is why
-// Available is derived from recognising either shape rather than from any field
+// Available is derived from recognizing either shape rather than from any field
 // inside them. Screen sharing is always unavailable on a Lite install with no
 // desktop, so its absence is not a fault and is not treated as one.
 func parseRemoteStatus(out string) RemoteStatus {
@@ -110,7 +110,7 @@ func parseRemoteStatus(out string) RemoteStatus {
 		value = strings.ToLower(strings.TrimSpace(value))
 		switch key {
 		case "signed in":
-			// Recognising this line is what proves Connect answered.
+			// Recognizing this line is what proves Connect answered.
 			st.Available = true
 			st.SignedIn = strings.HasPrefix(value, "yes")
 		case "remote shell", "screen sharing":

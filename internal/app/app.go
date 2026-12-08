@@ -80,7 +80,7 @@ type App struct {
 	screen *screen.Director
 	// wantMode is the mode knob's choice, as an index into the knob's modes.
 	wantMode atomic.Int32
-	// audioOutMu serialises switching the television's audio, which the app
+	// audioOutMu serializes switching the television's audio, which the app
 	// and the audio knob can both ask for at once.
 	audioOutMu sync.Mutex
 	// tapMu guards lastWiFiTap, the time of the Wi-Fi button's last short
@@ -382,13 +382,13 @@ func (a *App) resolveLocation() *time.Location {
 		if loc, err := time.LoadLocation(name); err == nil {
 			return loc
 		}
-		a.log.Warn("stored timezone is not recognised; ignoring it", "timezone", name)
+		a.log.Warn("stored timezone is not recognized; ignoring it", "timezone", name)
 	}
 	if a.cfg.General.Timezone != "" {
 		if loc, err := time.LoadLocation(a.cfg.General.Timezone); err == nil {
 			return loc
 		}
-		a.log.Warn("configured timezone is not recognised; using the system default",
+		a.log.Warn("configured timezone is not recognized; using the system default",
 			"timezone", a.cfg.General.Timezone)
 	}
 	// time.Local reports itself as "Local", which is useless in the companion
@@ -673,7 +673,7 @@ func (a *App) applyRemoteAccessAtStartup(ctx context.Context) error {
 	return ctx.Err()
 }
 
-// Run starts the application and blocks until the context is cancelled.
+// Run starts the application and blocks until the context is canceled.
 func (a *App) Run(ctx context.Context) error {
 	a.log.Info("timeblaster starting",
 		"version", a.version,

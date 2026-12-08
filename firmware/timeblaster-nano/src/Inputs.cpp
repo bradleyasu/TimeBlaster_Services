@@ -133,7 +133,7 @@ bool inputsButtonDown(const char* name) {
 
 // buttonsPoll debounces and reports edges only. The five-second hold that
 // enters Wi-Fi setup mode is measured on the Pi, where its duration is
-// configurable and its behaviour is unit-tested.
+// configurable and its behavior is unit-tested.
 static void buttonsPoll() {
   uint32_t now = millis();
   for (uint8_t i = 0; i < BUTTON_COUNT; i++) {

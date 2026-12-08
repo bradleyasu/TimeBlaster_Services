@@ -320,7 +320,7 @@ for `/api/health` and for WebSocket broadcasts.
 `audio.startup_volume_percent` (default 40) and marks volume `provisional`. The first
 Pot 1 report promotes it to `authoritative` and applies it. The API exposes volume as
 read-only by default (`audio.allow_software_volume = false`); when enabled, a software
-set is honoured until the next physical knob movement, which always wins — this is the
+set is honored until the next physical knob movement, which always wins — this is the
 documented conflict-resolution policy.
 
 ---
@@ -335,7 +335,7 @@ Full specification in [serial-protocol.md](serial-protocol.md). Summary:
 ```
 
 * **Framing** — `0x02` starts a frame, `\n` ends it. Anything before an `STX` is discarded,
-  so a mid-line reconnect resynchronises on the next frame instead of corrupting state.
+  so a mid-line reconnect resynchronizes on the next frame instead of corrupting state.
 * **Version** — the literal `TB1` is field 0. A peer seeing an unknown version logs and drops.
 * **Sequence** — `SEQ` is `0..4095`, per-direction, wrapping. Used for `ACK`/`NAK` of
   commands that matter and for detecting dropped frames in logs.

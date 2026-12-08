@@ -36,7 +36,7 @@ func (a ButtonAction) String() string {
 // least one button is held, so an idle Timeblaster does no work at all).
 //
 // The 5-second Wi-Fi hold lives here rather than in firmware, which keeps the
-// duration configurable and the behaviour testable without a Nano attached.
+// duration configurable and the behavior testable without a Nano attached.
 type HoldTracker struct {
 	// HoldDuration is how long the button must stay down to count as a hold.
 	HoldDuration time.Duration
@@ -96,7 +96,7 @@ func (h *HoldTracker) Edge(down bool, now time.Time) ButtonAction {
 		return ActionNone
 	case h.HoldDuration > 0 && held >= h.HoldDuration:
 		// The caller was not polling (or polled coarsely) and we only learned of
-		// the hold on release. Still honour it.
+		// the hold on release. Still honor it.
 		return ActionHold
 	default:
 		return ActionShortPress

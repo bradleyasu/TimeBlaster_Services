@@ -198,10 +198,10 @@ func (a Alarm) String() string {
 // actually bite:
 //
 //   - Spring forward: a wall-clock time that does not exist on that day (02:30 in
-//     a zone that jumps 02:00→03:00) is normalised forward by time.Date to 03:30.
+//     a zone that jumps 02:00→03:00) is normalized forward by time.Date to 03:30.
 //     The alarm still rings, once, on that day.
 //   - Fall back: a wall-clock time that occurs twice is fired on its first
-//     occurrence, which is time.Date's behaviour, and LastFired then prevents a
+//     occurrence, which is time.Date's behavior, and LastFired then prevents a
 //     second ring an hour later.
 func (a Alarm) NextOccurrence(after time.Time, loc *time.Location) (time.Time, bool) {
 	if !a.Enabled || loc == nil {

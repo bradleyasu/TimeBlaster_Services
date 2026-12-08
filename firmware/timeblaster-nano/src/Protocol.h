@@ -71,12 +71,12 @@ bool protocolTxStalled(uint32_t now, uint32_t lastRxMs,
                        uint32_t txStallMs, uint32_t rxFreshMs);
 
 // protocolResetTxHealth forgets the transmit history, for tests and after a
-// deliberate re-initialisation.
+// deliberate re-initialization.
 void protocolResetTxHealth(uint32_t now);
 
 // protocolPoll reads available bytes and invokes handler for each complete,
 // checksum-valid frame. Anything before an STX is discarded, which is how the
-// link resynchronises after a reset or a half-transmitted frame.
+// link resynchronizes after a reset or a half-transmitted frame.
 void protocolPoll(void (*handler)(const Message&));
 
 #endif // TIMEBLASTER_PROTOCOL_H

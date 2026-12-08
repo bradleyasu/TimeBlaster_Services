@@ -79,9 +79,9 @@ type standbyInfo struct {
 // screen says can be tested without a television.
 func standbyASS(in standbyInfo) string {
 	var b strings.Builder
-	text := func(an, x, y int, font string, weight, size int, colour, s string) {
+	text := func(an, x, y int, font string, weight, size int, color, s string) {
 		fmt.Fprintf(&b, "{\\an%d\\pos(%d,%d)\\fn%s\\b%d\\fs%d\\c%s\\bord0\\shad0}%s\n",
-			an, x, y, font, weight, size, colour, s)
+			an, x, y, font, weight, size, color, s)
 	}
 
 	// The date, then the clock with AM/PM set small beside it.
@@ -124,7 +124,7 @@ func standbyASS(in standbyInfo) string {
 	return b.String()
 }
 
-// drawShape adds an ASS vector drawing in a colour, with an optional outline.
+// drawShape adds an ASS vector drawing in a color, with an optional outline.
 func drawShape(b *strings.Builder, fill, outline, shape string) {
 	if outline == "" {
 		fmt.Fprintf(b, "{\\an7\\pos(0,0)\\bord0\\shad0\\c%s\\p1}%s{\\p0}\n", fill, shape)
@@ -145,17 +145,17 @@ var cardFaces = map[string]struct {
 	"SpaceGrotesk-Bold":   {"Space Grotesk", 700},
 }
 
-// cardText adds a line of text, vertically centred on y, at size in ems --
+// cardText adds a line of text, vertically centered on y, at size in ems --
 // the size the text is measured at, and the design's -- which libass is given
 // as the line height it expects.
-func cardText(b *strings.Builder, an, x, y int, face string, size int, colour, s string) {
+func cardText(b *strings.Builder, an, x, y int, face string, size int, color, s string) {
 	f := cardFaces[face]
 	lh := textLineHeights[face]
 	if lh == 0 {
 		lh = 1
 	}
 	fmt.Fprintf(b, "{\\an%d\\pos(%d,%d)\\fn%s\\b%d\\fs%d\\c%s\\bord0\\shad0\\q2}%s\n",
-		an, x, y, f.family, f.weight, int(math.Round(float64(size)*lh)), colour, mpv.EscapeASS(s))
+		an, x, y, f.family, f.weight, int(math.Round(float64(size)*lh)), color, mpv.EscapeASS(s))
 }
 
 // cardASS draws the card up now: its poster's place, what and when, and where
@@ -233,7 +233,7 @@ func cardASS(b *strings.Builder, in standbyInfo) {
 		cardText(b, 4, colX, y, "Inter-Regular", 24, assMuted, shorten("Inter-Regular", 24, colW, c.Genre))
 	}
 
-	// A live programme's timeline: how far through it is, start to end.
+	// A live program's timeline: how far through it is, start to end.
 	if c.Live && c.Stop.After(c.Start) {
 		frac := float64(in.Now.Sub(c.Start)) / float64(c.Stop.Sub(c.Start))
 		frac = max(0, min(1, frac))
@@ -252,14 +252,14 @@ func cardASS(b *strings.Builder, in standbyInfo) {
 		const step, r = 18, 5
 		x0 := cardX + cardW - 44 - (n-1)*step
 		for k, other := range in.Cards {
-			colour := assLine
+			color := assLine
 			if k == idx {
-				colour = assAccent
+				color = assAccent
 				if other.Live {
-					colour = assDanger
+					color = assDanger
 				}
 			}
-			drawShape(b, colour, "", circle(x0+k*step, 778, r))
+			drawShape(b, color, "", circle(x0+k*step, 778, r))
 		}
 	}
 }
@@ -450,7 +450,7 @@ func posterGeometry(osdW, osdH int) (x, y, w, h int) {
 		osdW, osdH = standbyResX, standbyResY
 	}
 	s := math.Min(float64(osdW)/standbyResX, float64(osdH)/standbyResY)
-	// mpv centres a 16:9 layout on a screen of another shape.
+	// mpv centers a 16:9 layout on a screen of another shape.
 	ox := (float64(osdW) - standbyResX*s) / 2
 	oy := (float64(osdH) - standbyResY*s) / 2
 	r := func(v float64) int { return int(math.Round(v)) }
@@ -462,7 +462,7 @@ func posterGeometry(osdW, osdH int) (x, y, w, h int) {
 // picks up posters for what has come on since.
 const standbyRefresh = 30 * time.Second
 
-// posterLookahead is how far ahead posters are fetched for programmes about to
+// posterLookahead is how far ahead posters are fetched for programs about to
 // come on, so a card rarely has to wait for one.
 const posterLookahead = 10 * time.Minute
 
@@ -523,7 +523,7 @@ func (a *App) refreshStandbyGuide(ctx context.Context) {
 		srcs = append(srcs, c.Poster)
 	}
 	for _, ch := range g.Channels {
-		for _, p := range ch.Programmes {
+		for _, p := range ch.Programs {
 			if p.Start.After(now) && p.Start.Before(now.Add(posterLookahead)) {
 				srcs = append(srcs, p.Poster)
 			}

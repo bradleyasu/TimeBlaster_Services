@@ -26,7 +26,7 @@ import (
 // issued while the Nano is unplugged is dropped with a debug log rather than
 // failing a caller that has better things to worry about.
 type Nano interface {
-	// SetTime synchronises the Nano's clock.
+	// SetTime synchronizes the Nano's clock.
 	SetTime(t time.Time) error
 	// SetAlarmActive tells the Nano whether an alarm is ringing.
 	SetAlarmActive(active bool) error
@@ -292,7 +292,7 @@ func (l *Link) Status() Status {
 	return s
 }
 
-// Run maintains the connection until the context is cancelled.
+// Run maintains the connection until the context is canceled.
 //
 // It always returns ctx.Err(). A Nano that never appears is a degraded
 // Timeblaster — no knobs, no display — but alarms, the web UI and television
@@ -576,14 +576,14 @@ func (l *Link) supervise(ctx context.Context, readErr <-chan error, lastRx <-cha
 				// interval, so the clock appears promptly once NTP lands
 				// instead of up to a minute later.
 				if !waitingLogged {
-					l.log.Info("holding the clock display until the system clock is synchronised")
+					l.log.Info("holding the clock display until the system clock is synchronized")
 					waitingLogged = true
 				}
 				syncTimer.Reset(clockWaitPoll)
 				break
 			}
 			if waitingLogged {
-				l.log.Info("system clock synchronised; sending the time to the Nano",
+				l.log.Info("system clock synchronized; sending the time to the Nano",
 					"now", l.clock.Now().Format(time.RFC3339))
 				waitingLogged = false
 			}
@@ -813,7 +813,7 @@ var (
 // unplug/replug path work without anyone having to think about it: the Nano
 // comes back knowing nothing, and a moment later it knows the time, the alarm
 // state, whether the display is lit, and what to display.
-// clockWaitPoll is how often the link rechecks an unsynchronised clock. NTP
+// clockWaitPoll is how often the link rechecks an unsynchronized clock. NTP
 // typically lands about half a minute after boot, and two seconds keeps the
 // delay between that and the display updating imperceptible.
 const clockWaitPoll = 2 * time.Second
@@ -832,7 +832,7 @@ func (l *Link) Resync() {
 	clock24h, alarmPending := l.clock24h, l.alarmPending
 	l.mu.RUnlock()
 
-	// Only if the Pi knows what time it is. Sending an unsynchronised clock
+	// Only if the Pi knows what time it is. Sending an unsynchronized clock
 	// would replace the Nano's loading animation with yesterday's time.
 	if l.clockReady() {
 		_ = l.SetTime(l.clock.Now())
@@ -852,11 +852,11 @@ func (l *Link) Resync() {
 	} else {
 		_ = l.ShowClock()
 	}
-	l.log.Debug("resynchronised Nano state",
+	l.log.Debug("resynchronized Nano state",
 		"alarm_active", alarmActive, "display_on", displayOn, "display_text", text)
 }
 
-// SetTime synchronises the Nano's clock.
+// SetTime synchronizes the Nano's clock.
 func (l *Link) SetTime(t time.Time) error {
 	return l.enqueue(protocol.Time(l.seq.Next(), t), true)
 }
@@ -926,7 +926,7 @@ func (l *Link) ShowClock() error {
 // SetDisplayOn lights or blanks the 7-segment display.
 //
 // The wire format keeps a 0-100 brightness field so that a board with ~OE wired
-// would need no protocol change, but this hardware can only honour the two
+// would need no protocol change, but this hardware can only honor the two
 // ends of it: the firmware blanks the display at 0 and lights it otherwise.
 func (l *Link) SetDisplayOn(on bool) error {
 	l.mu.Lock()

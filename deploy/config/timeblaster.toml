@@ -152,7 +152,7 @@ channel_hysteresis = 0.25
 # Whether the alarm volume knob is actually wired to the Nano.
 #
 # An unconnected analog pin does not read zero. It floats at whatever charge its
-# input capacitance holds, coupled from the neighbouring channels of the
+# input capacitance holds, coupled from the neighboring channels of the
 # multiplexed ADC. Measured with nothing attached, the volume pin wandered
 # between 13% and 22% while the channel pot beside it, which was connected, read
 # exactly 1.000 on every sample.
@@ -246,7 +246,7 @@ test_duration = "60s"
 base_url = "http://127.0.0.1:8409"
 request_timeout = "5s"
 refresh_interval = "1m0s"
-# ErsatzTV takes a while to initialise after a cold boot; Timeblaster backs off
+# ErsatzTV takes a while to initialize after a cold boot; Timeblaster backs off
 # and keeps trying rather than failing.
 retry_min_backoff = "2s"
 retry_max_backoff = "1m0s"
@@ -404,14 +404,14 @@ channel_overlay_tuning_enabled = true
 channel_overlay_tuning_text = "TUNING"
 
 # How often the animated dots advance. The dot row is a fixed width and animates
-# by transparency, so the centred text does not jitter as it cycles.
+# by transparency, so the centered text does not jitter as it cycles.
 channel_overlay_tuning_interval = "400ms"
 
 # Glyph height of the tuning line, in the same resolution-independent units as
 # channel_overlay_font_size. 0 means half the banner font size.
 channel_overlay_tuning_font_size = 44
 
-# Colour painted over the whole screen behind the tuning card.
+# Color painted over the whole screen behind the tuning card.
 #
 # mpv keeps the outgoing channel's last frame on screen until the new one
 # decodes, so without this the card sits on a frozen picture, which looks like

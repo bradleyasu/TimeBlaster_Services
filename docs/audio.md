@@ -144,10 +144,10 @@ mpv --no-video --no-terminal --no-config --audio-display=no \
 mpv rather than a Go MP3 decoder because it is already installed for video,
 handles every container a user might drop in, and exposes the same JSON IPC the
 television instance uses. `--no-config` means a stray `~/.config/mpv/mpv.conf`
-can never change alarm behaviour.
+can never change alarm behavior.
 
-Note it is **not** started with a cancellable context: an alarm must not stop
-because the HTTP request that started it was cancelled. Only an explicit stop
+Note it is **not** started with a cancelable context: an alarm must not stop
+because the HTTP request that started it was canceled. Only an explicit stop
 ends it.
 
 ## Sound files
@@ -179,7 +179,7 @@ The fallback chain, in order:
 Each substitution is logged at warn level with the reason, so a silently swapped
 sound is still visible in the journal.
 
-The built-in tone is synthesised at startup into `/run/timeblaster/fallback-tone.wav`
+The built-in tone is synthesized at startup into `/run/timeblaster/fallback-tone.wav`
 — a pulsed two-tone beep, two seconds long, designed to loop cleanly. Generating
 audio in Go is normally the wrong call, but it guarantees the device makes a noise
 even when every file is missing or corrupt, and that guarantee is worth the fifty

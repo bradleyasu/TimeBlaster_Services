@@ -52,7 +52,7 @@ var cardHeaderRe = regexp.MustCompile(`^\s*(\d+)\s*\[([^\]]+)\]\s*:\s*(.*)$`)
 //
 // The format is two lines per card: a header line with index, id and driver, then
 // an indented continuation line with the long name. Both are captured because the
-// long name ("USB Audio Device") is usually what a user will recognise, while the
+// long name ("USB Audio Device") is usually what a user will recognize, while the
 // id is what we address the card by.
 func ParseALSACards(contents string) []ALSACard {
 	var (
@@ -98,7 +98,7 @@ func ParseALSACards(contents string) []ALSACard {
 // a switched-off TV is the worst failure this device has, and it is worse than
 // a loud error telling you to plug the speaker in.
 //
-// An explicit selector is always honoured, HDMI included: if you ask for the
+// An explicit selector is always honored, HDMI included: if you ask for the
 // television by name, you get it.
 func SelectALSACard(cards []ALSACard, selector string) (ALSACard, error) {
 	if len(cards) == 0 {

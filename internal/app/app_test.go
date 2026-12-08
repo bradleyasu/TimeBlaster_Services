@@ -752,7 +752,7 @@ func TestNewWithExistingAlarmsDoesNotPanic(t *testing.T) {
 func TestSystemTimezoneNameFromEnvironment(t *testing.T) {
 	// time.Local reports itself as "Local", which is useless in the companion
 	// app. Resolving the real IANA name is what makes the UI show something a
-	// person recognises.
+	// person recognizes.
 	t.Setenv("TZ", "America/New_York")
 	if got := SystemTimezoneName(); got != "America/New_York" {
 		t.Errorf("got %q", got)
@@ -770,7 +770,7 @@ func TestSystemTimezoneNameFromEnvironment(t *testing.T) {
 
 func TestDisplayStateSurvivesTheUpgradeFromBrightness(t *testing.T) {
 	// Devices installed before the display became a switch stored a 0-100
-	// brightness level. That value is honoured once, so upgrading leaves the
+	// brightness level. That value is honored once, so upgrading leaves the
 	// display as the user left it rather than silently reverting to the default.
 	for _, tc := range []struct {
 		name   string

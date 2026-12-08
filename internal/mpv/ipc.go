@@ -88,7 +88,7 @@ type Client struct {
 	timeout time.Duration
 
 	conn net.Conn
-	// writeMu serialises writes; mpv's protocol is line oriented and interleaved
+	// writeMu serializes writes; mpv's protocol is line oriented and interleaved
 	// partial writes would corrupt it.
 	writeMu sync.Mutex
 

@@ -2,7 +2,7 @@
 // validation rules.
 //
 // Every tunable in the system lives here rather than as a constant scattered
-// through the code, so that behaviour can be adjusted on a running appliance by
+// through the code, so that behavior can be adjusted on a running appliance by
 // editing /etc/timeblaster/timeblaster.toml and restarting the service.
 //
 // The rules the rest of the codebase relies on:
@@ -284,7 +284,7 @@ type Input struct {
 	InvertVolumePot  bool `toml:"invert_volume_pot"`
 	// FilterAlpha is the EMA weight for new samples: lower smooths harder.
 	FilterAlpha float64 `toml:"filter_alpha"`
-	// FilterSnapThreshold is the normalised jump above which the filter follows
+	// FilterSnapThreshold is the normalized jump above which the filter follows
 	// immediately, so deliberate fast turns feel responsive.
 	FilterSnapThreshold float64 `toml:"filter_snap_threshold"`
 	// ChannelHysteresis is the extra travel, as a fraction of one channel band,
@@ -295,7 +295,7 @@ type Input struct {
 	// the Nano.
 	//
 	// An unconnected analog pin does not read zero; it floats at whatever charge
-	// its input capacitance holds, coupled from the neighbouring channels of the
+	// its input capacitance holds, coupled from the neighboring channels of the
 	// multiplexed ADC. Measured on real hardware with nothing attached, the
 	// volume pin wandered between 13% and 22% while the channel pot beside it,
 	// which was connected, read exactly 1.000 on every sample.
@@ -423,7 +423,7 @@ type MPV struct {
 	// Pi 5's GPU can keep up with: on a real television it dropped a frame
 	// every second or so and mistimed several more, where at 1080p it dropped
 	// none. Nothing played is above 1080p, so the larger mode bought nothing.
-	// The 4K link is also the most demanding HDMI signalling there is, and
+	// The 4K link is also the most demanding HDMI signaling there is, and
 	// the television's sound was dropping out on it.
 	//
 	// A display that does not offer this size is left on its own preference,
@@ -490,7 +490,7 @@ type Overlay struct {
 	// TextFormat is a Go format string receiving the channel number, then the
 	// channel name. "CH %s" produces "CH 3".
 	TextFormat string `toml:"channel_overlay_text_format"`
-	// Color is a hex RGB colour. The default is a bright retro green.
+	// Color is a hex RGB color. The default is a bright retro green.
 	Color string `toml:"channel_overlay_color"`
 	// FontSize is the glyph height in overlay units (the overlay canvas is
 	// 1280x720 regardless of the TV's real resolution, so this is resolution
@@ -522,7 +522,7 @@ type Overlay struct {
 	// TuningFontSize is the glyph height of the tuning line. It defaults to half
 	// the banner font size, which keeps the channel number dominant.
 	TuningFontSize int `toml:"channel_overlay_tuning_font_size"`
-	// TuningBackground is the colour painted over the whole screen behind the
+	// TuningBackground is the color painted over the whole screen behind the
 	// tuning card.
 	//
 	// mpv holds the outgoing channel's last frame until the new one decodes, so
@@ -725,7 +725,7 @@ func Default() Config {
 				// an item's rate differs from the last -- which on one channel
 				// is 73% of content boundaries, and is where the freezing was
 				// noticed. Fixing the output format means a rate change is just
-				// a resample, with no device reinitialisation at all. HDMI is
+				// a resample, with no device reinitialization at all. HDMI is
 				// happy with 48 kHz too, so this is not a USB-only setting.
 				"--audio-samplerate=48000",
 				"--audio-format=s16",
@@ -843,7 +843,7 @@ type Firmware struct {
 //
 // A missing file is not an error: a freshly imaged Pi that has not run setup.sh
 // still boots into a working alarm clock. Anything else — unreadable, unparsable,
-// or containing keys we do not recognise — is reported, because silent misconfig
+// or containing keys we do not recognize — is reported, because silent misconfig
 // on an appliance is how you find out six months later that your alarm never
 // used the speaker you configured.
 func Load(path string) (Config, error) {
@@ -1278,7 +1278,7 @@ func ValidTVAudioOutput(v string) bool {
 func ParseHexColor(s string) (r, g, b uint8, err error) {
 	v := strings.TrimPrefix(strings.TrimSpace(s), "#")
 	if len(v) != 6 {
-		return 0, 0, 0, fmt.Errorf("%q is not a #RRGGBB colour", s)
+		return 0, 0, 0, fmt.Errorf("%q is not a #RRGGBB color", s)
 	}
 	var n uint64
 	for _, c := range v {
@@ -1291,7 +1291,7 @@ func ParseHexColor(s string) (r, g, b uint8, err error) {
 		case c >= 'A' && c <= 'F':
 			d = uint64(c-'A') + 10
 		default:
-			return 0, 0, 0, fmt.Errorf("%q is not a #RRGGBB colour", s)
+			return 0, 0, 0, fmt.Errorf("%q is not a #RRGGBB color", s)
 		}
 		n = n<<4 | d
 	}

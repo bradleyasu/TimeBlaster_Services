@@ -23,7 +23,7 @@ type ClockSync interface {
 	Synced() bool
 }
 
-// TimesyncdMarker reads systemd-timesyncd's synchronisation marker.
+// TimesyncdMarker reads systemd-timesyncd's synchronization marker.
 //
 // timesyncd creates this file the first time it successfully sets the clock
 // from a server. It lives under /run, so it is absent again after every boot,
@@ -53,7 +53,7 @@ const DefaultRTCPath = "/sys/class/rtc/rtc0/since_epoch"
 // ClockFloor is the earliest value that can be a real current date.
 //
 // Nothing about this device existed before it, so a clock reading earlier is
-// not merely wrong, it is uninitialised.
+// not merely wrong, it is uninitialized.
 var ClockFloor = time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
 
 // RTCClock reports whether the hardware clock carried a real date through the

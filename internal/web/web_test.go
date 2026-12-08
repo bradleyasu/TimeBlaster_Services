@@ -510,7 +510,7 @@ func TestAlarmValidationErrors(t *testing.T) {
 		{"missing time", `{"label":"x"}`, http.StatusBadRequest},
 		{"hour out of range", `{"hour":99,"minute":0}`, http.StatusBadRequest},
 		{"minute out of range", `{"hour":6,"minute":99}`, http.StatusBadRequest},
-		{"unknown field", `{"hour":6,"minute":0,"colour":"green"}`, http.StatusBadRequest},
+		{"unknown field", `{"hour":6,"minute":0,"color":"green"}`, http.StatusBadRequest},
 		{"malformed json", `{`, http.StatusBadRequest},
 		{"bad repeat mask", `{"hour":6,"minute":0,"repeat_days":9999}`, http.StatusBadRequest},
 	}

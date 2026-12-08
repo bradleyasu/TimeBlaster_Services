@@ -162,7 +162,7 @@ func newLinkFixture(t *testing.T, cfg Config, nanoEnds int) (*linkFixture, []*se
 
 // newLinkFixtureWith builds a fixture whose view of the system clock's
 // trustworthiness the test controls. A nil sync trusts it, which is what every
-// test that does not care about time synchronisation wants.
+// test that does not care about time synchronization wants.
 func newLinkFixtureWith(t *testing.T, cfg Config, nanoEnds int, sync system.ClockSync) (*linkFixture, []*serialport.Pipe) {
 	t.Helper()
 
@@ -577,7 +577,7 @@ func TestFakeNano(t *testing.T) {
 
 func TestSetDisplayOnMapsToTheBrightnessMessage(t *testing.T) {
 	// The wire format keeps a 0-100 brightness field so that a board with ~OE
-	// wired would need no protocol change. This hardware can only honour the two
+	// wired would need no protocol change. This hardware can only honor the two
 	// ends of it, so the Pi sends exactly those.
 	f, nanos := newLinkFixture(t, DefaultConfig(), 1)
 	nano := newNanoSide(t, nanos[0])

@@ -6,7 +6,7 @@ import (
 )
 
 // A cut-down document in exactly the shape ErsatzTV emits, byte-order mark and
-// all. Channel 9 is listed with no programmes, which is what a channel that has
+// all. Channel 9 is listed with no programs, which is what a channel that has
 // no playout looks like.
 const sampleXMLTV = "\xef\xbb\xbf" + `<?xml version="1.0" encoding="utf-8"?><tv generator-info-name="ersatztv">` +
 	`<channel id="C2.146.ersatztv.org"><display-name>2 Music TV</display-name><display-name>2</display-name><display-name>Music TV</display-name></channel>` +
@@ -27,13 +27,13 @@ func TestParseXMLTV(t *testing.T) {
 		t.Fatalf("ParseXMLTV: %v", err)
 	}
 
-	music := x.Programmes["C2.146.ersatztv.org"]
+	music := x.Programs["C2.146.ersatztv.org"]
 	if len(music) != 2 {
-		t.Fatalf("music programmes: %d, want 2", len(music))
+		t.Fatalf("music programs: %d, want 2", len(music))
 	}
 	// Sorted by start, whatever order the document listed them in.
 	if music[0].Title != "JawbreakerVEVO" || music[1].Title != "Warner_Records_Vault" {
-		t.Errorf("programmes are not in start order: %q then %q", music[0].Title, music[1].Title)
+		t.Errorf("programs are not in start order: %q then %q", music[0].Title, music[1].Title)
 	}
 	if got := music[0].SubTitle; got != "Fireman" {
 		t.Errorf("sub-title: %q", got)
@@ -44,8 +44,8 @@ func TestParseXMLTV(t *testing.T) {
 
 	// One unparseable time and one that ends before it starts: each costs its
 	// own entry, not the whole listing.
-	if n := len(x.Programmes["C3.147.ersatztv.org"]); n != 1 {
-		t.Errorf("bob ross programmes: %d, want 1 (two are malformed)", n)
+	if n := len(x.Programs["C3.147.ersatztv.org"]); n != 1 {
+		t.Errorf("bob ross programs: %d, want 1 (two are malformed)", n)
 	}
 
 	// The bare display-name is the fallback join key.
@@ -62,7 +62,7 @@ func TestParseXMLTVRejectsRubbish(t *testing.T) {
 
 func TestMergeGuideKeepsChannelsWithNothingScheduled(t *testing.T) {
 	// The lineup is authoritative. XMLTV only publishes channels that have
-	// programmes, so a channel that exists and is tunable but has no playout --
+	// programs, so a channel that exists and is tunable but has no playout --
 	// which is exactly what channel 1 is on the real device -- must still get a
 	// row, or the guide looks broken the moment a channel is added.
 	x, err := ParseXMLTV([]byte(sampleXMLTV))
@@ -84,14 +84,14 @@ func TestMergeGuideKeepsChannelsWithNothingScheduled(t *testing.T) {
 	if g.Channels[0].Number != "1" || g.Channels[0].Name != "ErsatzTV" {
 		t.Errorf("first channel: %+v", g.Channels[0])
 	}
-	if n := len(g.Channels[0].Programmes); n != 0 {
-		t.Errorf("channel 1 has no playout, so want 0 programmes, got %d", n)
+	if n := len(g.Channels[0].Programs); n != 0 {
+		t.Errorf("channel 1 has no playout, so want 0 programs, got %d", n)
 	}
-	if g.Channels[0].Programmes == nil {
+	if g.Channels[0].Programs == nil {
 		t.Error("an empty schedule must marshal as [], not null")
 	}
-	if n := len(g.Channels[1].Programmes); n != 2 {
-		t.Errorf("channel 2 programmes: %d, want 2", n)
+	if n := len(g.Channels[1].Programs); n != 2 {
+		t.Errorf("channel 2 programs: %d, want 2", n)
 	}
 }
 
@@ -103,8 +103,8 @@ func TestMergeGuideMatchesByNumberWithoutATvgID(t *testing.T) {
 
 	from := time.Date(2026, 9, 24, 12, 0, 0, 0, time.Local)
 	g := MergeGuide(lineup, x, from, from.Add(24*time.Hour))
-	if n := len(g.Channels[0].Programmes); n != 2 {
-		t.Errorf("matched %d programmes by number, want 2", n)
+	if n := len(g.Channels[0].Programs); n != 2 {
+		t.Errorf("matched %d programs by number, want 2", n)
 	}
 }
 
@@ -112,19 +112,19 @@ func TestMergeGuideWindowIncludesWhatIsOnNow(t *testing.T) {
 	x, _ := ParseXMLTV([]byte(sampleXMLTV))
 	lineup := []Channel{{Number: "3", Name: "Bob Ross TV", GuideID: "C3.147.ersatztv.org"}}
 
-	// Mid-programme: it began before the window opened and is still running, so
+	// Mid-program: it began before the window opened and is still running, so
 	// it belongs in the listing. What is on now is the first thing anyone looks
 	// for.
 	from := time.Date(2026, 9, 24, 13, 15, 0, 0, time.FixedZone("EDT", -4*3600))
 	g := MergeGuide(lineup, x, from, from.Add(time.Hour))
-	if n := len(g.Channels[0].Programmes); n != 1 {
-		t.Fatalf("in-progress programme was dropped: got %d", n)
+	if n := len(g.Channels[0].Programs); n != 1 {
+		t.Fatalf("in-progress program was dropped: got %d", n)
 	}
 
 	// Well after everything has finished.
 	late := time.Date(2026, 9, 25, 0, 0, 0, 0, time.FixedZone("EDT", -4*3600))
 	g = MergeGuide(lineup, x, late, late.Add(time.Hour))
-	if n := len(g.Channels[0].Programmes); n != 0 {
+	if n := len(g.Channels[0].Programs); n != 0 {
 		t.Errorf("expected an empty window, got %d", n)
 	}
 }
@@ -140,16 +140,16 @@ func TestParseXMLTVReadsDescriptions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ps := x.Programmes["C1"]
+	ps := x.Programs["C1"]
 	if len(ps) != 2 {
-		t.Fatalf("got %d programmes", len(ps))
+		t.Fatalf("got %d programs", len(ps))
 	}
 	// Reflowed: scraped synopses carry their source's line breaks.
 	if want := "Detectives are troubled to learn that someone has taken a game too far."; ps[0].Description != want {
 		t.Errorf("description %q, want %q", ps[0].Description, want)
 	}
 	if ps[1].Description != "" {
-		t.Errorf("a programme without a synopsis got %q", ps[1].Description)
+		t.Errorf("a program without a synopsis got %q", ps[1].Description)
 	}
 }
 
@@ -168,7 +168,7 @@ func TestParseXMLTVReadsArtworkAndDetails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := x.Programmes["C1"][0]
+	p := x.Programs["C1"][0]
 	if p.Category != "Series" || len(p.Categories) != 2 || !p.HasCategory("crime") {
 		t.Errorf("categories: %q %q", p.Category, p.Categories)
 	}

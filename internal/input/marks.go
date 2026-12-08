@@ -21,13 +21,13 @@ func (h *HysteresisBands) Len() int { return h.Count }
 // spaced, there are exactly as many as channels, the pot reads linearly, and
 // nothing limits its travel. A dial in a housing meets none of those reliably,
 // so instead each mark's actual reading is measured, and the knob selects the
-// nearest mark. Each mark owns the travel halfway to its neighbours, which also
+// nearest mark. Each mark owns the travel halfway to its neighbors, which also
 // means anything beyond the first or last mark stays on it.
 //
 // Mark k is channel k, whatever the channel count: a mark with no channel
 // behind it reports -1, the standby screen.
 type MarkedBands struct {
-	// marks are the normalised readings at each mark, first mark first. They
+	// marks are the normalized readings at each mark, first mark first. They
 	// may descend, for a pot that reads backwards.
 	marks []float64
 	// Margin is how far past the midpoint between two marks the knob must

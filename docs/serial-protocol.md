@@ -20,7 +20,7 @@ compatibility fails a test rather than a bench session.
 
 | Element | Value | Why |
 | --- | --- | --- |
-| `STX` | `0x02` | Frame start. Everything before it is discarded, which is how a reader resynchronises after a reset or a half-transmitted frame. |
+| `STX` | `0x02` | Frame start. Everything before it is discarded, which is how a reader resynchronizes after a reset or a half-transmitted frame. |
 | `TB1` | literal | Protocol version. A peer seeing an unknown version logs and drops the frame rather than guessing. |
 | `SEQ` | `0`–`4095` | Per-direction, wrapping. Used for `ACK`/`NAK` and for spotting dropped frames in logs. |
 | `TYPE` | see below | The message type. |
@@ -115,7 +115,7 @@ What the Nano does own is everything that benefits from being close to the metal
 * clocking frames into the display's 74HC595 chain;
 * free-running the clock between time syncs.
 
-## Time synchronisation
+## Time synchronization
 
 ```text
 Pi ──TIME──► Nano ──► free-runs the display from millis() ──► Pi ──TIME──► …

@@ -353,7 +353,7 @@ func portalHTML(setupSSID, appURL string) string {
   </p>
   <p class="hint">
     Changed your mind? Hold the Wi-Fi button on the Timeblaster for five seconds
-    again: setup is cancelled and it rejoins the network it was on.
+    again: setup is canceled and it rejoins the network it was on.
   </p>
 </div>
 <script>

@@ -86,7 +86,7 @@ func (c *collector) count(typ protocol.Type) int {
 	return n
 }
 
-func TestTimeIsWithheldUntilTheClockIsSynchronised(t *testing.T) {
+func TestTimeIsWithheldUntilTheClockIsSynchronized(t *testing.T) {
 	// A Pi 5 with no coin cell on its RTC connector boots knowing nothing, and
 	// systemd winds the clock forward to roughly when it was last powered
 	// rather than leave it in 1970. That time is entirely plausible and a day
@@ -106,7 +106,7 @@ func TestTimeIsWithheldUntilTheClockIsSynchronised(t *testing.T) {
 	// Resync runs on connect and sends the rest of the device's state.
 	waitUntil(t, "the resync to arrive", func() bool { return got.count(protocol.TypeDisplay) > 0 })
 	if n := got.count(protocol.TypeTime); n != 0 {
-		t.Fatalf("sent %d TIME frames with an unsynchronised clock, want 0", n)
+		t.Fatalf("sent %d TIME frames with an unsynchronized clock, want 0", n)
 	}
 
 	// It must keep withholding across sync ticks, not just the first one. The
@@ -118,7 +118,7 @@ func TestTimeIsWithheldUntilTheClockIsSynchronised(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	if n := got.count(protocol.TypeTime); n != 0 {
-		t.Fatalf("sent %d TIME frames while still unsynchronised, want 0", n)
+		t.Fatalf("sent %d TIME frames while still unsynchronized, want 0", n)
 	}
 
 	// NTP lands. The time must follow within the short re-check poll rather

@@ -185,7 +185,7 @@ func posterBGRA(img image.Image, w, h int, radius float64) []byte {
 	draw.Draw(src, src.Bounds(), img, b.Min, draw.Src)
 	sw, sh := float64(b.Dx()), float64(b.Dy())
 
-	// Cover: scale so the poster fills the box, then centre the crop.
+	// Cover: scale so the poster fills the box, then center the crop.
 	scale := math.Max(float64(w)/sw, float64(h)/sh)
 	ox := (sw - float64(w)/scale) / 2
 	oy := (sh - float64(h)/scale) / 2
@@ -223,7 +223,7 @@ func bilinear(img *image.RGBA, fx, fy float64) (r, g, b float64) {
 	return r, g, b
 }
 
-// cornerCoverage is how much of the pixel centred at (x, y) lies inside a
+// cornerCoverage is how much of the pixel centered at (x, y) lies inside a
 // w x h rectangle with corners of the given radius, for smooth edges.
 func cornerCoverage(x, y, w, h, radius float64) float64 {
 	cx := math.Max(radius, math.Min(x, w-radius))

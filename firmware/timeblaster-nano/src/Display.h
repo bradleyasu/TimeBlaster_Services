@@ -43,7 +43,7 @@ void displaySetText(const char* text);
 // The 595s' ~OE is tied low on this board, so there is no hardware dimming
 // unless DISPLAY_OE_PIN is wired: see Pins.h. Without it, 0 blanks the display
 // and anything else turns it on, which is the honest subset of the protocol's
-// BRIGHTNESS message that this hardware can actually honour.
+// BRIGHTNESS message that this hardware can actually honor.
 void displaySetBrightness(int percent);
 
 // displaySetAlarmActive starts or stops the ringing-alarm flash.

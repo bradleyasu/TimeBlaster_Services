@@ -63,7 +63,7 @@ That single constraint drives most of the design decisions here:
   impaired. A dead television, an absent Arduino and a missing network are all
   merely `degraded`.
 * An alarm rings even when every sound file has been deleted, using a tone the
-  daemon synthesises at startup.
+  daemon synthesizes at startup.
 * An alarm rings even when the SD card has gone read-only.
 * A panicking subsystem is logged with its stack and restarted; only a failure of
   the scheduler itself stops the daemon.

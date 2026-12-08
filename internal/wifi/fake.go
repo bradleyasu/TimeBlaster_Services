@@ -121,7 +121,7 @@ func NewFakeManager() *FakeManager {
 		},
 		networks: []Network{
 			{SSID: "Home", Signal: 82, Security: "WPA2", InUse: true},
-			{SSID: "Neighbour", Signal: 41, Security: "WPA2"},
+			{SSID: "Neighbor", Signal: 41, Security: "WPA2"},
 			{SSID: "CoffeeShop", Signal: 22},
 		},
 	}

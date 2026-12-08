@@ -50,7 +50,7 @@ type Fake struct {
 	OnCommand func(Call) (json.RawMessage, error)
 }
 
-// NewFake returns an initialised fake controller.
+// NewFake returns an initialized fake controller.
 func NewFake() *Fake { return &Fake{props: map[string]any{}} }
 
 // Command records the call and returns the configured response.

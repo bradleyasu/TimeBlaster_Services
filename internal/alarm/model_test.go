@@ -212,7 +212,7 @@ func TestNextOccurrenceHandlesNonexistentWallClockTime(t *testing.T) {
 	if !ok {
 		t.Fatal("an alarm in the skipped hour must still schedule")
 	}
-	// time.Date normalises it forward; the alarm rings once, not never.
+	// time.Date normalizes it forward; the alarm rings once, not never.
 	if got.Day() != 8 {
 		t.Errorf("got %v", got)
 	}

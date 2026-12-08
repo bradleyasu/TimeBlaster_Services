@@ -160,8 +160,8 @@ type Router struct {
 	volume  *Deadband
 	buttons map[string]*HoldTracker
 
-	// pollWake is signalled when a button goes down so the poll loop can start
-	// ticking; it is a buffered channel so signalling never blocks.
+	// pollWake is signaled when a button goes down so the poll loop can start
+	// ticking; it is a buffered channel so signaling never blocks.
 	pollWake chan struct{}
 }
 
@@ -194,7 +194,7 @@ func NewRouter(cfg Config, clock system.Clock, log *slog.Logger, handler Handler
 
 // knobBands builds a knob's band mapper -- its measured marks when it has
 // been calibrated, equal slices of its travel when not -- and the calibration
-// its readings should be normalised with.
+// its readings should be normalized with.
 func knobBands(cal Calibration, marks []int, count int, margin float64) (bandMapper, Calibration) {
 	if len(marks) == 0 {
 		return NewHysteresisBands(count, margin), cal

@@ -251,6 +251,6 @@ func TestGuideDescriptionsAreEscapedAndClamped(t *testing.T) {
 		t.Error("guide descriptions are not clamped to two lines")
 	}
 	if !regexp.MustCompile(`\.guide-row\.now \.guide-desc\s*\{[^}]*line-clamp:\s*none`).MatchString(css) {
-		t.Error("the programme on now does not show its whole description")
+		t.Error("the program on now does not show its whole description")
 	}
 }

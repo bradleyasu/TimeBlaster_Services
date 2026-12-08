@@ -125,7 +125,7 @@ func (s *Supervisor) Restart(reason string) {
 	}
 }
 
-// Run supervises mpv until the context is cancelled. It always returns
+// Run supervises mpv until the context is canceled. It always returns
 // ctx.Err(): an mpv that cannot be started is a degraded Timeblaster, not a
 // reason to stop the daemon and take the alarm clock down with it.
 func (s *Supervisor) Run(ctx context.Context) error {

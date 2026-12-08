@@ -17,7 +17,7 @@ import (
 	"math"
 )
 
-// Calibration maps a raw ADC reading onto the normalised range 0.0..1.0.
+// Calibration maps a raw ADC reading onto the normalized range 0.0..1.0.
 //
 // Real potentiometers rarely reach the rails: wiring resistance, ADC non-linearity
 // near the supply rails (pronounced on the ESP32) and mechanical end stops mean a
@@ -81,7 +81,7 @@ func (c Calibration) Normalize(raw int) float64 {
 	return clamp01(v)
 }
 
-// Filter is an exponential moving average over normalised readings.
+// Filter is an exponential moving average over normalized readings.
 //
 // An EMA is chosen over a sliding-window mean because it needs one float of state
 // per pot, has no allocation, and its responsiveness is a single tunable. Alpha is
@@ -107,13 +107,13 @@ func NewFilter(alpha, snapThreshold float64) *Filter {
 	return &Filter{alpha: alpha, snapThreshold: snapThreshold}
 }
 
-// Update feeds a new normalised sample and returns the filtered value.
+// Update feeds a new normalized sample and returns the filtered value.
 func (f *Filter) Update(v float64) float64 {
 	v = clamp01(v)
 	switch {
 	case !f.primed:
 		// The first reading is taken verbatim so that the knob's position at boot
-		// is honoured immediately rather than ramped towards.
+		// is honored immediately rather than ramped towards.
 		f.value = v
 		f.primed = true
 	case f.snapThreshold > 0 && math.Abs(v-f.value) >= f.snapThreshold:
@@ -210,7 +210,7 @@ type HysteresisBands struct {
 	// Count is the number of bands. Zero means "no bands available", in which case
 	// Update always reports -1.
 	Count int
-	// Margin is the extra normalised distance the value must travel past a
+	// Margin is the extra normalized distance the value must travel past a
 	// boundary to change bands. It is expressed as a fraction of one band's width,
 	// so it stays sensible as the channel count changes: 0.25 means a quarter of a
 	// band.

@@ -347,7 +347,7 @@ func localIP(r *http.Request) net.IP {
 	return net.ParseIP(host)
 }
 
-// Run serves until the context is cancelled, then shuts down gracefully.
+// Run serves until the context is canceled, then shuts down gracefully.
 func (s *Server) Run(ctx context.Context) error {
 	ln, err := net.Listen("tcp", s.cfg.ListenAddress)
 	if err != nil {

@@ -188,7 +188,7 @@ const GuideStaleRetry = 10 * time.Second
 // starting now.
 //
 // The lineup comes from the cached channel list rather than the guide document:
-// XMLTV only publishes channels that have programmes, so a channel added but
+// XMLTV only publishes channels that have programs, so a channel added but
 // not yet scheduled would otherwise vanish from the guide entirely.
 func (s *Service) Guide(ctx context.Context, window time.Duration) (ersatztv.Guide, error) {
 	if window <= 0 {
@@ -198,9 +198,9 @@ func (s *Service) Guide(ctx context.Context, window time.Duration) (ersatztv.Gui
 	return s.GuideBetween(ctx, now, now.Add(window))
 }
 
-// GuideBetween returns the lineup paired with every programme overlapping
+// GuideBetween returns the lineup paired with every program overlapping
 // from..until. The TV guide's grid starts at the half hour, before now, and a
-// programme that has already finished still belongs in it.
+// program that has already finished still belongs in it.
 func (s *Service) GuideBetween(ctx context.Context, from, until time.Time) (ersatztv.Guide, error) {
 	s.guideMu.Lock()
 	cached, expires, valid := s.guide, s.guideUntil, s.guideValid
@@ -233,7 +233,7 @@ func (s *Service) GuideBetween(ctx context.Context, from, until time.Time) (ersa
 
 // coversNow reports whether a schedule has anything on now or later.
 func coversNow(x ersatztv.XMLTV, now time.Time) bool {
-	for _, ps := range x.Programmes {
+	for _, ps := range x.Programs {
 		for _, p := range ps {
 			if p.Stop.After(now) {
 				return true
@@ -450,11 +450,11 @@ func (s *Service) RefreshSoon() {
 	}
 }
 
-// Run keeps the channel list current until the context is cancelled.
+// Run keeps the channel list current until the context is canceled.
 //
 // It uses exponential backoff while ErsatzTV is unreachable, which is the normal
 // state for the first thirty seconds or so after a cold boot: timeblasterd starts
-// well before a .NET application has finished initialising its database.
+// well before a .NET application has finished initializing its database.
 func (s *Service) Run(ctx context.Context) error {
 	backoff := s.etvCfg.RetryMinBackoff.Duration
 	if backoff <= 0 {
@@ -490,7 +490,7 @@ func (s *Service) Run(ctx context.Context) error {
 // SelectBand selects the channel in the given zero-based position band.
 //
 // The band comes from the channel potentiometer's absolute position, already
-// filtered and hysteresis-stabilised by the input package. A band of -1, or one
+// filtered and hysteresis-stabilized by the input package. A band of -1, or one
 // beyond the end of the list, means "no channel" and shows the static image.
 func (s *Service) SelectBand(ctx context.Context, band int) error {
 	s.mu.RLock()
@@ -756,7 +756,7 @@ func (s *Service) RestorePlayback(ctx context.Context) {
 
 // HandlePlayerEvent reacts to mpv's asynchronous events.
 //
-// A stream that ends or fails — ErsatzTV restarting mid-programme, a transcode
+// A stream that ends or fails — ErsatzTV restarting mid-program, a transcode
 // dying — leaves mpv idle and the television black. Reloading the same channel
 // is almost always the right response, and falling back to the static image
 // after that fails keeps a console off the screen.

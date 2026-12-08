@@ -144,7 +144,7 @@ when pressed. No external resistor is needed.
 
 The firmware debounces for 25 ms and reports edges. The Wi-Fi button's
 five-second hold is measured on the Pi, where its duration is configurable
-(`input.wifi_hold_duration`) and its behaviour is unit-tested.
+(`input.wifi_hold_duration`) and its behavior is unit-tested.
 
 The Wi-Fi button does four things:
 
@@ -327,7 +327,7 @@ Most builds need no calibration. If a knob cannot reach one extreme:
 
 The Timeblaster ships with its own firmware image and can flash the Nano itself
 over USB. When that image is newer than what the Nano reports, **Settings →
-Clock firmware → Update firmware** is enabled; otherwise it is greyed out.
+Clock firmware → Update firmware** is enabled; otherwise it is grayed out.
 It never updates on its own -- only the button starts one. The update is
 refused while an alarm is ringing.
 

@@ -194,7 +194,7 @@ svg .fill { fill: currentColor; stroke: none; }
 .now-art .badge.dark { right: 14px; }
 .now-channel { position: relative; z-index: 1; font-size: 14px; font-weight: 600; color: var(--soft); }
 
-/* The programme's artwork, when the guide has some: an episode still fills the
+/* The program's artwork, when the guide has some: an episode still fills the
    banner; a poster is shown whole, over a blurred copy of itself. */
 .now-art-bg {
   position: absolute; inset: 0;
@@ -529,7 +529,7 @@ svg .fill { fill: currentColor; stroke: none; }
 /* TV guide ------------------------------------------------------------------ */
 
 /* A channel picker rather than a grid. The channels have wildly different
-   programme densities -- a music-video channel runs a four-minute median
+   program densities -- a music-video channel runs a four-minute median
    against half an hour for a painting channel -- so a time-column grid renders
    most of one channel as unreadable, untappable slivers. */
 .chips {

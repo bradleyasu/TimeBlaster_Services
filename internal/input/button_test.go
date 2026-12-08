@@ -47,7 +47,7 @@ func TestHoldTrackerFiresAtThresholdWhileStillHeld(t *testing.T) {
 
 func TestHoldTrackerHoldDetectedOnReleaseIfNotPolled(t *testing.T) {
 	// If the poll loop was starved (a busy Pi during an FFmpeg transcode, say) the
-	// hold must still be honoured when the release arrives.
+	// hold must still be honored when the release arrives.
 	h := NewHoldTracker(5 * time.Second)
 	h.Edge(true, t0)
 	if got := h.Edge(false, t0.Add(7*time.Second)); got != ActionHold {

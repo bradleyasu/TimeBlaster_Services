@@ -11,7 +11,7 @@
 # Local development scratch: `make dev` creates this.
 .dev/
 
-# Test and coverage artefacts
+# Test and coverage artifacts
 coverage.out
 coverage.html
 *.test

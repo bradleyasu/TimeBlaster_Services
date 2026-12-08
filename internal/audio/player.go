@@ -101,7 +101,7 @@ func BuildArgs(path string, opts PlayOptions, socket string) []string {
 		"--no-video",
 		"--no-terminal",
 		"--no-input-default-bindings",
-		"--no-config", // never let a stray ~/.config/mpv change alarm behaviour
+		"--no-config", // never let a stray ~/.config/mpv change alarm behavior
 		"--msg-level=all=warn",
 		"--audio-display=no",
 		"--idle=no",
@@ -136,7 +136,7 @@ func (p *MPVPlayer) Play(ctx context.Context, path string, opts PlayOptions) (Ha
 
 	args := BuildArgs(path, opts, socket)
 	// Deliberately not exec.CommandContext: an alarm must not be killed because
-	// the HTTP request that started it was cancelled. Stop() is the only way out.
+	// the HTTP request that started it was canceled. Stop() is the only way out.
 	cmd := exec.Command(p.opts.Binary, args...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 

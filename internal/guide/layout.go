@@ -43,13 +43,13 @@ const (
 	charWidth = 0.53
 )
 
-// Colours, as #RRGGBB: the Timeblaster's purples, with Nickelodeon's slime
+// Colors, as #RRGGBB: the Timeblaster's purples, with Nickelodeon's slime
 // green (Pantone 375) where the old guide channel used yellow.
 const (
 	colBackground = "#2A0E4A"
 	colHeader     = "#1A0833"
 	colChannel    = "#3B1667"
-	colProgramme  = "#4C1D8A"
+	colProgram    = "#4C1D8A"
 	colHighlight  = "#6B2FC7"
 	colAccent     = "#97D700"
 	colText       = "#FFFFFF"
@@ -68,7 +68,7 @@ type Frame struct {
 	Page int
 	// Tuning covers the corner while a new channel comes up. mpv holds the
 	// old channel's last frame until the new one decodes, which under the new
-	// channel's listing reads as the wrong programme.
+	// channel's listing reads as the wrong program.
 	Tuning bool
 	// WiFi is whether the Timeblaster is on the home Wi-Fi, shown as a symbol
 	// beside the clock.
@@ -133,9 +133,9 @@ func renderPanel(b *strings.Builder, f Frame) {
 	text(b, x, 20, 7, 28, colBrand, true, "TIMEBLASTER GUIDE")
 	clock := timeText(f.Now, f.Clock24h)
 	text(b, panelRight, 16, 9, 34, colText, true, clock)
-	// The Wi-Fi symbol sits just left of the clock, centred on the digits and
+	// The Wi-Fi symbol sits just left of the clock, centered on the digits and
 	// about as tall as them. The symbol's point is at the bottom of its box,
-	// so its centre is half its height above the point.
+	// so its center is half its height above the point.
 	clockW := int(float64(utf8.RuneCountInString(clock)) * 34 * charWidth)
 	wifiIcon(b, panelRight-clockW-20-wifiIconR, clockMidY+(wifiIconR+1)/2, f.WiFi)
 	text(b, x, 60, 7, 20, colAccent, false, strings.ToUpper(f.Now.Format("Monday, Jan 2")))
@@ -148,7 +148,7 @@ func renderPanel(b *strings.Builder, f Frame) {
 	text(b, x, 98, 7, 22, colAccent, true,
 		truncate(fmt.Sprintf("NOW ON %s  %s", ch.Number, strings.ToUpper(ch.Name)), chars(panelW, 22)))
 
-	p := current(ch.Programmes, f.Now)
+	p := current(ch.Programs, f.Now)
 	if p == nil {
 		text(b, x, 132, 7, 28, colSubtle, false, "NO LISTING")
 		return
@@ -195,7 +195,7 @@ func renderGrid(b *strings.Builder, f Frame) {
 }
 
 func renderRow(b *strings.Builder, ch ersatztv.GuideChannel, y int, playing bool, start, end time.Time, h24 bool) {
-	chanFill, chanText, progFill := colChannel, colText, colProgramme
+	chanFill, chanText, progFill := colChannel, colText, colProgram
 	if playing {
 		chanFill, chanText, progFill = colAccent, colBackground, colHighlight
 	}
@@ -205,7 +205,7 @@ func renderRow(b *strings.Builder, ch ersatztv.GuideChannel, y int, playing bool
 	text(b, 14, y+36, 7, 20, chanText, false, truncate(strings.ToUpper(ch.Name), chars(chanW-28, 20)))
 
 	drawn := false
-	for _, p := range ch.Programmes {
+	for _, p := range ch.Programs {
 		if !p.Stop.After(start) || !p.Start.Before(end) {
 			continue
 		}
@@ -236,7 +236,7 @@ func renderRow(b *strings.Builder, ch ersatztv.GuideChannel, y int, playing bool
 // is also its height, chosen to match the clock's digits.
 const wifiIconR = 23
 
-// clockMidY is the vertical centre of the clock's digits on the canvas, as
+// clockMidY is the vertical center of the clock's digits on the canvas, as
 // rendered: measured from a screenshot of the television, where the digits of
 // DejaVu Sans Mono at size 34, positioned at y=16, span rows 22 to 42.
 const clockMidY = 32
@@ -245,10 +245,10 @@ const clockMidY = 32
 const colOffline = "#FF4D5E"
 
 // wifiIcon draws the Wi-Fi symbol with its point at (cx, cy): the familiar
-// fan of arcs, in the accent colour when connected; dimmed, with a slash
+// fan of arcs, in the accent color when connected; dimmed, with a slash
 // through it, when not. Drawn as shapes because the guide's font has no such
 // glyph -- each arc is a quarter-circle wedge with the next one cut out of it
-// in the background colour, which is how the bands appear.
+// in the background color, which is how the bands appear.
 func wifiIcon(b *strings.Builder, cx, cy int, connected bool) {
 	col := colAccent
 	if !connected {
@@ -306,7 +306,7 @@ func rect(b *strings.Builder, x, y, w, h int, color string) {
 }
 
 // text draws one line. align is an ASS numpad alignment: 7 top-left, 4
-// middle-left, 5 centre.
+// middle-left, 5 center.
 func text(b *strings.Builder, x, y, align, size int, color string, bold bool, s string) {
 	weight := 0
 	if bold {
@@ -419,7 +419,7 @@ func find(chs []ersatztv.GuideChannel, number string) *ersatztv.GuideChannel {
 	return nil
 }
 
-func current(ps []ersatztv.Programme, now time.Time) *ersatztv.Programme {
+func current(ps []ersatztv.Program, now time.Time) *ersatztv.Program {
 	for i := range ps {
 		if !ps[i].Start.After(now) && ps[i].Stop.After(now) {
 			return &ps[i]

@@ -22,7 +22,7 @@ type PlayRecord struct {
 	Opts PlayOptions
 }
 
-// NewFakePlayer returns an initialised fake player.
+// NewFakePlayer returns an initialized fake player.
 func NewFakePlayer() *FakePlayer { return &FakePlayer{} }
 
 // Play records the request and returns a controllable handle.

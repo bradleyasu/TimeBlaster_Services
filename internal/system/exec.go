@@ -79,7 +79,7 @@ type FakeRunner struct {
 	OnRun   func(RecordedCommand) ([]byte, error)
 }
 
-// NewFakeRunner returns an initialised FakeRunner.
+// NewFakeRunner returns an initialized FakeRunner.
 func NewFakeRunner() *FakeRunner {
 	return &FakeRunner{Outputs: map[string][]byte{}, Errors: map[string]error{}}
 }

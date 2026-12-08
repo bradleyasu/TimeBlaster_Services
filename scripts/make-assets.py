@@ -40,7 +40,7 @@ def read_png(path):
     if data[:8] != b"\x89PNG\r\n\x1a\n":
         raise ValueError(f"{path}: not a PNG")
 
-    width = height = depth = colour = None
+    width = height = depth = color = None
     idat = bytearray()
     pos = 8
     while pos < len(data):
@@ -49,7 +49,7 @@ def read_png(path):
         body = data[pos + 8:pos + 8 + length]
         pos += 12 + length  # length + tag + body + crc
         if tag == b"IHDR":
-            width, height, depth, colour = struct.unpack(">IIBB", body[:10])
+            width, height, depth, color = struct.unpack(">IIBB", body[:10])
             if body[10:13] != b"\x00\x00\x00":
                 raise ValueError(f"{path}: interlaced or filtered PNGs are not supported")
         elif tag == b"IDAT":
@@ -57,10 +57,10 @@ def read_png(path):
         elif tag == b"IEND":
             break
 
-    if depth != 8 or colour not in (2, 6):
-        raise ValueError(f"{path}: need an 8-bit RGB or RGBA PNG, got depth {depth} colour {colour}")
+    if depth != 8 or color not in (2, 6):
+        raise ValueError(f"{path}: need an 8-bit RGB or RGBA PNG, got depth {depth} color {color}")
 
-    channels = 4 if colour == 6 else 3
+    channels = 4 if color == 6 else 3
     raw = zlib.decompress(bytes(idat))
     stride = width * channels
     out = bytearray(width * height * 4)
@@ -127,12 +127,12 @@ def resize_rgba(src, sw, sh, dw, dh):
     return out
 
 
-def corner_colour(src, w, h, inset=4):
+def corner_color(src, w, h, inset=4):
     """Average the four corners, used to extend the artwork to a square.
 
     The logo is landscape and the icons are square, so the sides have to be
     filled with something. The artwork fades to a near-black vignette at its
-    corners, so continuing that colour reads as one image rather than as a
+    corners, so continuing that color reads as one image rather than as a
     letterboxed photograph.
     """
     total = [0, 0, 0]
@@ -162,7 +162,7 @@ def make_brand_icon(path, art_path, size, coverage=1.0):
     crop a circle out of.
     """
     sw, sh, src = load_art(art_path)
-    bg = corner_colour(src, sw, sh)
+    bg = corner_color(src, sw, sh)
     c = Canvas(size, size, background=bg)
 
     dw = max(1, int(round(size * coverage)))

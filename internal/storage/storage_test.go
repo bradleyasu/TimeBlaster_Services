@@ -253,7 +253,7 @@ func TestTypedSettingHelpers(t *testing.T) {
 	}
 }
 
-func TestConcurrentWritesAreSerialised(t *testing.T) {
+func TestConcurrentWritesAreSerialized(t *testing.T) {
 	db := openTestDB(t)
 	var wg sync.WaitGroup
 	errCh := make(chan error, 32)

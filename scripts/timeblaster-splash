@@ -149,7 +149,7 @@ def finished_image(assets, screen, width, height, bpp):
 
 
 def write_rows(fd, data, x, y, w, h, stride):
-    """Write a w x h RGB565 block at (x, y), one row at a time, honouring the
+    """Write a w x h RGB565 block at (x, y), one row at a time, honoring the
     framebuffer's stride -- which is not always width * 2."""
     row = w * 2
     if x == 0 and stride == row:

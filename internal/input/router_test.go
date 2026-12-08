@@ -461,7 +461,7 @@ func waitFor(t *testing.T, ch <-chan struct{}) {
 
 func TestAnUnfittedVolumeKnobCannotMoveTheVolume(t *testing.T) {
 	// An unconnected analog pin does not read zero. It floats at whatever charge
-	// its input capacitance holds, coupled from the neighbouring channels of the
+	// its input capacitance holds, coupled from the neighboring channels of the
 	// multiplexed ADC. On real hardware with nothing attached, this pin wandered
 	// between 13% and 22% while the connected channel pot beside it read exactly
 	// 1.000 every sample -- and that noise was setting the alarm volume, because

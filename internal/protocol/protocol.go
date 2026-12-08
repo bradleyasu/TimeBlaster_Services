@@ -27,7 +27,7 @@ import (
 // Framing constants.
 const (
 	// STX marks the beginning of a frame. Any bytes received before an STX are
-	// discarded, which is what allows a reader to resynchronise mid-stream after a
+	// discarded, which is what allows a reader to resynchronize mid-stream after a
 	// reconnect or a partially transmitted frame.
 	STX = 0x02
 	// ETX marks the end of a frame. A plain newline keeps frames readable in a
@@ -72,7 +72,7 @@ const (
 const (
 	// TypePong answers TypePing. Args: none.
 	TypePong Type = "PONG"
-	// TypeTime synchronises the Nano's local clock. Args: unix seconds, UTC offset
+	// TypeTime synchronizes the Nano's local clock. Args: unix seconds, UTC offset
 	// seconds, milliseconds elapsed into the current second.
 	TypeTime Type = "TIME"
 	// TypeAlarm communicates alarm state. Args: ACTIVE|PENDING, 0|1.
@@ -205,7 +205,7 @@ func (m Message) Int64Arg(i int) (int64, error) {
 // in debug logs.
 func (m Message) String() string { return string(Encode(m)) }
 
-// Encode serialises a message into a complete frame including STX, checksum and
+// Encode serializes a message into a complete frame including STX, checksum and
 // terminating newline. It never fails: arguments are escaped as needed.
 func Encode(m Message) []byte {
 	var body strings.Builder

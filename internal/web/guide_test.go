@@ -10,13 +10,13 @@ import (
 )
 
 func TestTheGuideAPICarriesDescriptions(t *testing.T) {
-	// The Guide tab shows each programme's synopsis; it can only show what
+	// The Guide tab shows each program's synopsis; it can only show what
 	// the API sends.
 	f := newFixture(t)
 	now := time.Now()
 	f.media.mu.Lock()
 	f.media.channels[0].GuideID = "C1"
-	f.media.guide = ersatztv.XMLTV{Programmes: map[string][]ersatztv.Programme{"C1": {{
+	f.media.guide = ersatztv.XMLTV{Programs: map[string][]ersatztv.Program{"C1": {{
 		Start: now.Add(-10 * time.Minute), Stop: now.Add(20 * time.Minute),
 		Title: "The Joy of Painting", SubTitle: "Woodman's Retreat",
 		Description: "Explore the gorgeous mountain countryside with Bob Ross.",

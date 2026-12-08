@@ -11,7 +11,7 @@ import (
 
 // The setup page's script decides, with no help from the Timeblaster, whether
 // an attempt worked: the setup network is gone by the time there is an answer.
-// So its behaviour is pinned here, by running it against a fake browser for
+// So its behavior is pinned here, by running it against a fake browser for
 // each outcome: joined, wrong password, fell back to the old network, refused
 // outright, and never heard from.
 func TestSetupPageScript(t *testing.T) {

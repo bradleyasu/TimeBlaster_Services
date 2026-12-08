@@ -420,7 +420,7 @@ func (s *Scheduler) Kick() {
 	}
 }
 
-// Run drives the scheduler until the context is cancelled.
+// Run drives the scheduler until the context is canceled.
 //
 // The loop sleeps until the sooner of the next due instant and the next tick.
 // Waking up at least once per tick is what makes the scheduler correct across

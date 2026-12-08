@@ -28,7 +28,7 @@ func testLogger() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard,
 const sampleScan = `Home Network:82:WPA2:*
 Home Network:54:WPA2:
 :31:WPA2:
-Neighbour:41:WPA1 WPA2:
+Neighbor:41:WPA1 WPA2:
 CoffeeShop:22:--:
 Weird\:Name:15:WPA2:
 `
@@ -69,7 +69,7 @@ func TestParseScan(t *testing.T) {
 				t.Error("an open network should not be marked secured")
 			}
 		}
-		if n.SSID == "Neighbour" && !n.Secured() {
+		if n.SSID == "Neighbor" && !n.Secured() {
 			t.Error("a WPA network should be marked secured")
 		}
 	}
@@ -424,7 +424,7 @@ func TestServerConnectRollsBackOnWrongPassword(t *testing.T) {
 		// raises the setup access point and performs the rollback, and both of
 		// those must keep working.
 		case len(c.Args) >= 3 && c.Args[0] == "connection" && c.Args[1] == "up" &&
-			c.Args[2] == "Neighbour":
+			c.Args[2] == "Neighbor":
 			return nil, errors.New("Error: Connection activation failed: (7) Secrets were required")
 		}
 		return nil, nil
@@ -435,7 +435,7 @@ func TestServerConnectRollsBackOnWrongPassword(t *testing.T) {
 	}
 	runner.Reset()
 
-	result, err := s.Connect(ctx, "Neighbour", "wrongpassword", false)
+	result, err := s.Connect(ctx, "Neighbor", "wrongpassword", false)
 	if err == nil {
 		t.Fatal("expected a failure")
 	}
@@ -797,7 +797,7 @@ func TestFakeManager(t *testing.T) {
 	}
 }
 
-// isDeviceShow recognises `nmcli -t -f ... device show <iface>`.
+// isDeviceShow recognizes `nmcli -t -f ... device show <iface>`.
 func isDeviceShow(c system.RecordedCommand) bool {
 	return contains(c.Args, "device") && contains(c.Args, "show")
 }
@@ -832,7 +832,7 @@ func flattenCalls(calls []system.RecordedCommand) string {
 func TestEnterSetupRollsBackWhenThePortalCannotStart(t *testing.T) {
 	// An access point with no portal behind it is a stranded device: the Pi has
 	// already left the user's network, and there is nothing there to configure
-	// it with. The old behaviour logged the failure and carried on, which cost
+	// it with. The old behavior logged the failure and carried on, which cost
 	// the full fifteen-minute setup timeout with the appliance unreachable.
 	s, runner, _ := newTestServer(t)
 	// TEST-NET-3, which is never assigned to a host, so the listen must fail.
@@ -869,9 +869,9 @@ func TestConnectDoesNotLeakThePassphrase(t *testing.T) {
 	// password sitting in it.
 	//
 	// The error shape matters: an nmcli failure friendlyConnectError does not
-	// recognise falls through to its default branch, which embeds the raw text
+	// recognize falls through to its default branch, which embeds the raw text
 	// in the message shown in the captive portal and stored as the last error.
-	// A recognised failure only leaks into the log. Both paths are checked.
+	// A recognized failure only leaks into the log. Both paths are checked.
 	const secret = "correct-horse-battery-staple"
 
 	var logs bytes.Buffer
@@ -886,7 +886,7 @@ func TestConnectDoesNotLeakThePassphrase(t *testing.T) {
 			// message is one no friendly-message rule matches, so the raw text
 			// reaches the portal message and stored error too.
 			return nil, fmt.Errorf("nmcli %s: exit status 1: %s",
-				strings.Join(c.Args, " "), "Error: something unrecognised went wrong.")
+				strings.Join(c.Args, " "), "Error: something unrecognized went wrong.")
 		}
 		return nil, nil
 	}

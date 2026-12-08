@@ -20,10 +20,10 @@ import (
 
 // standbyCard is one card of the rotation.
 type standbyCard struct {
-	// Live is set for a programme that is on now.
+	// Live is set for a program that is on now.
 	Live bool
 	// Kind is what makes it worth a card: "MOVIE", "MARATHON", a featured
-	// slot's label, or empty for an ordinary programme on now.
+	// slot's label, or empty for an ordinary program on now.
 	Kind string
 	// When is the headline: "18 min left", "Tonight 9:00 PM".
 	When        string
@@ -35,7 +35,7 @@ type standbyCard struct {
 	Meta string
 	// Genre is the third, quieter line.
 	Genre string
-	// Start and Stop bound a live programme, for its timeline.
+	// Start and Stop bound a live program, for its timeline.
 	Start, Stop time.Time
 	// Poster is the artwork link from the guide, if there is one.
 	Poster string
@@ -90,22 +90,22 @@ func rulesFromConfig(c config.Standby, clock24h bool) standbyRules {
 	return r
 }
 
-// progKey identifies a programme across the guide.
+// progKey identifies a program across the guide.
 type progKey struct {
 	channel string
 	start   int64
 }
 
-func keyOf(ch string, p ersatztv.Programme) progKey { return progKey{ch, p.Start.Unix()} }
+func keyOf(ch string, p ersatztv.Program) progKey { return progKey{ch, p.Start.Unix()} }
 
 // marathon is a run of films on one channel that share a name.
 type marathon struct {
 	Name    string
 	Channel ersatztv.GuideChannel
-	Films   []ersatztv.Programme
+	Films   []ersatztv.Program
 }
 
-// standbyCards builds the rotation: a card for each channel's programme on now,
+// standbyCards builds the rotation: a card for each channel's program on now,
 // then the "Later" cards, nearest first.
 func standbyCards(g ersatztv.Guide, now time.Time, r standbyRules) []standbyCard {
 	loc := now.Location()
@@ -120,7 +120,7 @@ func standbyCards(g ersatztv.Guide, now time.Time, r standbyRules) []standbyCard
 			}
 		}
 	}
-	kindOf := func(ch string, p ersatztv.Programme) string {
+	kindOf := func(ch string, p ersatztv.Program) string {
 		switch {
 		case inMarathon[keyOf(ch, p)]:
 			return "MARATHON"
@@ -136,9 +136,9 @@ func standbyCards(g ersatztv.Guide, now time.Time, r standbyRules) []standbyCard
 	var cards []standbyCard
 	shownSoon := map[progKey]bool{}
 	for _, ch := range g.Channels {
-		var current, next *ersatztv.Programme
-		for i := range ch.Programmes {
-			p := &ch.Programmes[i]
+		var current, next *ersatztv.Program
+		for i := range ch.Programs {
+			p := &ch.Programs[i]
 			if !p.Start.After(now) && p.Stop.After(now) {
 				current = p
 				break
@@ -199,7 +199,7 @@ func laterCards(g ersatztv.Guide, now time.Time, r standbyRules, marathons []mar
 		all = append(all, later{first.Start, "marathon:" + strings.ToLower(m.Name), c})
 	}
 	for _, ch := range g.Channels {
-		for _, p := range ch.Programmes {
+		for _, p := range ch.Programs {
 			if !p.Start.After(now) || !p.Start.Before(until) {
 				continue
 			}
@@ -238,7 +238,7 @@ func laterCards(g ersatztv.Guide, now time.Time, r standbyRules, marathons []mar
 	return out
 }
 
-func featuredLabel(rules []featuredRule, ch string, p ersatztv.Programme, loc *time.Location) string {
+func featuredLabel(rules []featuredRule, ch string, p ersatztv.Program, loc *time.Location) string {
 	t := p.Start.In(loc)
 	minute := t.Hour()*60 + t.Minute()
 	for _, f := range rules {
@@ -249,8 +249,8 @@ func featuredLabel(rules []featuredRule, ch string, p ersatztv.Programme, loc *t
 	return ""
 }
 
-// cardFor fills in what a programme's card says about the programme itself.
-func cardFor(ch ersatztv.GuideChannel, p ersatztv.Programme) standbyCard {
+// cardFor fills in what a program's card says about the program itself.
+func cardFor(ch ersatztv.GuideChannel, p ersatztv.Program) standbyCard {
 	c := standbyCard{Channel: ch.Number, ChannelName: ch.Name, Title: p.Title, Poster: p.Poster}
 	switch {
 	case p.HasCategory("Music") && p.SubTitle != "":
@@ -279,9 +279,9 @@ func cardFor(ch ersatztv.GuideChannel, p ersatztv.Programme) standbyCard {
 	return c
 }
 
-// genres lists up to three of a programme's categories, leaving out the ones
-// that only say what kind of programme it is.
-func genres(p ersatztv.Programme) string {
+// genres lists up to three of a program's categories, leaving out the ones
+// that only say what kind of program it is.
+func genres(p ersatztv.Program) string {
 	var out []string
 	for _, c := range p.Categories {
 		switch strings.ToLower(c) {
@@ -375,8 +375,8 @@ func whenText(now, t time.Time, use24, from bool) string {
 // A run of unrelated films is not a marathon, which is what keeps an ordinary
 // evening of movies from being announced as one.
 func findMarathons(ch ersatztv.GuideChannel) []marathon {
-	var films []ersatztv.Programme
-	for _, p := range ch.Programmes {
+	var films []ersatztv.Program
+	for _, p := range ch.Programs {
 		if p.HasCategory("Movie") {
 			films = append(films, p)
 		}

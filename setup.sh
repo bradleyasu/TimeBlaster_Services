@@ -94,7 +94,7 @@ warn()  { printf '    %s!%s %s\n' "$C_YELLOW" "$C_RESET" "$*"; WARNINGS+=("$*");
 note()  { NOTES+=("$*"); }
 die()   { printf '\n%sError:%s %s\n\n' "$C_RED" "$C_RESET" "$*" >&2; exit 1; }
 
-# run executes a command, honouring --dry-run.
+# run executes a command, honoring --dry-run.
 run() {
   if (( DRY_RUN )); then
     printf '    %s[dry-run]%s %s\n' "$C_YELLOW" "$C_RESET" "$*"
@@ -163,7 +163,7 @@ preflight() {
       warn "x86-64 detected. This is fine for development, but the Raspberry Pi"
       warn "  specifics (DRM/KMS output, the Nano's udev rule) will not apply."
       ;;
-    *) warn "unrecognised architecture ${arch}; continuing anyway" ;;
+    *) warn "unrecognized architecture ${arch}; continuing anyway" ;;
   esac
 
   if [[ -r /proc/device-tree/model ]]; then
@@ -457,7 +457,7 @@ install_assets() {
 
   # The fonts the standby screen's clock is drawn in, so the live parts match
   # the rendered ones. Inter and Space Grotesk, both under the SIL Open Font
-  # Licence, whose texts travel with them.
+  # License, whose texts travel with them.
   local font_dir="/usr/local/share/fonts/timeblaster"
   run install -d -m 0755 "$font_dir"
   for f in "${SCRIPT_DIR}"/deploy/fonts/*; do

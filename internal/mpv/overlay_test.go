@@ -19,10 +19,10 @@ func TestOverlayASSUsesRetroGreenInBGROrder(t *testing.T) {
 
 	got := r.ASS("CH 3")
 
-	// ASS stores colours as &HBBGGRR&, so #33FF33 must render as &H33FF33& only
-	// because red and blue happen to match here; check a colour where they differ.
+	// ASS stores colors as &HBBGGRR&, so #33FF33 must render as &H33FF33& only
+	// because red and blue happen to match here; check a color where they differ.
 	if !strings.Contains(got, `\c&H33FF33&`) {
-		t.Errorf("colour missing: %s", got)
+		t.Errorf("color missing: %s", got)
 	}
 	if !strings.HasSuffix(got, "CH 3") {
 		t.Errorf("text missing: %s", got)
@@ -34,7 +34,7 @@ func TestOverlayASSUsesRetroGreenInBGROrder(t *testing.T) {
 	}
 }
 
-func TestOverlayASSColourChannelOrder(t *testing.T) {
+func TestOverlayASSColorChannelOrder(t *testing.T) {
 	cfg := overlayConfig()
 	cfg.Color = "#FF0000" // pure red must become &H0000FF&, not &HFF0000&
 	r := NewOverlayRenderer(cfg, NewFake(), system.NewFakeClock(time.Now()), testLogger())
@@ -43,7 +43,7 @@ func TestOverlayASSColourChannelOrder(t *testing.T) {
 	}
 }
 
-func TestOverlayASSFallsBackOnAnInvalidColour(t *testing.T) {
+func TestOverlayASSFallsBackOnAnInvalidColor(t *testing.T) {
 	cfg := overlayConfig()
 	cfg.Color = "chartreuse"
 	r := NewOverlayRenderer(cfg, NewFake(), system.NewFakeClock(time.Now()), testLogger())
@@ -262,7 +262,7 @@ func TestOverlayShowTextWithoutDurationStaysUp(t *testing.T) {
 	}
 }
 
-func TestFakeControllerBehaviour(t *testing.T) {
+func TestFakeControllerBehavior(t *testing.T) {
 	f := NewFake()
 	ctx := context.Background()
 
@@ -290,7 +290,7 @@ func TestFakeControllerBehaviour(t *testing.T) {
 }
 
 func TestChannelBannerHoldsUntilThePictureArrives(t *testing.T) {
-	// The behaviour this fixes, seen on the Pi: the banner expired on a fixed
+	// The behavior this fixes, seen on the Pi: the banner expired on a fixed
 	// timer while the screen still showed the previous content, so "CH 1" came
 	// and went seconds before channel 1 appeared.
 	fake := NewFake()
@@ -407,7 +407,7 @@ func TestASSTuningDotsAnimateWithoutChangingWidth(t *testing.T) {
 		got := r.ASSTuning("2", "Music TV", phase)
 		// The glyph count never changes, whatever the phase. Appending real
 		// dots as it animated would change the line's width every frame and
-		// make the centred text jitter from side to side.
+		// make the centered text jitter from side to side.
 		if n := strings.Count(got, "."); n != tuningDots {
 			t.Errorf("phase %d drew %d dots, want %d: %q", phase, n, tuningDots, got)
 		}
@@ -418,7 +418,7 @@ func TestASSTuningDotsAnimateWithoutChangingWidth(t *testing.T) {
 	}
 }
 
-func TestASSTuningIsCentredAndNamesTheChannel(t *testing.T) {
+func TestASSTuningIsCenteredAndNamesTheChannel(t *testing.T) {
 	cfg := overlayConfig()
 	cfg.Position = "top-left" // the card ignores this: it owns the whole screen
 	r := NewOverlayRenderer(cfg, NewFake(), system.NewFakeClock(time.Now()), testLogger())
@@ -547,7 +547,7 @@ func TestASSTuningBackgroundCanBeTurnedOff(t *testing.T) {
 
 	got := r.ASSTuning("2", "Music TV", 0)
 	if strings.Contains(got, `\p1`) {
-		t.Errorf("no background colour was set, but one was drawn: %q", got)
+		t.Errorf("no background color was set, but one was drawn: %q", got)
 	}
 	if strings.Contains(got, "\n") {
 		t.Errorf("expected a single event with no background: %q", got)
@@ -555,7 +555,7 @@ func TestASSTuningBackgroundCanBeTurnedOff(t *testing.T) {
 }
 
 func TestASSTuningBackgroundFallsBackToBlackNotGreen(t *testing.T) {
-	// assColor's fallback is the banner's green, which would turn a colour typo
+	// assColor's fallback is the banner's green, which would turn a color typo
 	// into a full-screen green wall.
 	cfg := overlayConfig()
 	cfg.TuningBackground = "chartreuse"

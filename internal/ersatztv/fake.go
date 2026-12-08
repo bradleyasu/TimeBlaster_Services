@@ -17,7 +17,7 @@ type Fake struct {
 	Err error
 	// Base is reported by BaseURL.
 	Base string
-	// calls counts Channels invocations so tests can assert on refresh behaviour.
+	// calls counts Channels invocations so tests can assert on refresh behavior.
 	calls int
 	// guideReads counts Guide invocations, for the schedule's caching.
 	guideReads int
@@ -78,8 +78,8 @@ func (f *Fake) Guide(context.Context) (XMLTV, error) {
 	if f.Err != nil {
 		return XMLTV{}, f.Err
 	}
-	if f.guide.Programmes == nil {
-		return XMLTV{Programmes: map[string][]Programme{}, Numbers: map[string]string{}}, nil
+	if f.guide.Programs == nil {
+		return XMLTV{Programs: map[string][]Program{}, Numbers: map[string]string{}}, nil
 	}
 	return f.guide, nil
 }

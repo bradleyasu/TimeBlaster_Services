@@ -56,7 +56,7 @@ func (f *FakeClock) NewTimer(d time.Duration) Timer {
 func (f *FakeClock) Advance(d time.Duration) { f.SetNow(f.Now().Add(d)) }
 
 // SetNow jumps the clock to t, firing any timers in between. Jumping backwards is
-// allowed so that DST and NTP-step behaviour can be exercised.
+// allowed so that DST and NTP-step behavior can be exercised.
 func (f *FakeClock) SetNow(t time.Time) {
 	f.mu.Lock()
 	f.now = t
@@ -79,7 +79,7 @@ func (f *FakeClock) SetNow(t time.Time) {
 }
 
 // Waiters reports how many timers are currently pending. Tests use it to
-// synchronise with code that is about to block on a timer.
+// synchronize with code that is about to block on a timer.
 func (f *FakeClock) Waiters() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()

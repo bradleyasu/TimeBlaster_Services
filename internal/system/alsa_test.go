@@ -106,7 +106,7 @@ func TestSelectALSACardRefusesToGuessWhenNoUSBIsPresent(t *testing.T) {
 	}
 }
 
-func TestSelectALSACardStillHonoursAnExplicitHDMIChoice(t *testing.T) {
+func TestSelectALSACardStillHonorsAnExplicitHDMIChoice(t *testing.T) {
 	// Refusing to guess must not mean refusing to obey.
 	cards := ParseALSACards(sampleCards)[:2]
 	got, err := SelectALSACard(cards, "vc4hdmi0")

@@ -87,7 +87,7 @@ func parseEXTINF(line string) (Channel, bool) {
 		}
 	}
 
-	// tvg-id joins the channel to its programmes in the XMLTV guide.
+	// tvg-id joins the channel to its programs in the XMLTV guide.
 	ch.GuideID = strings.TrimSpace(attrs["tvg-id"])
 
 	ch.Name = strings.TrimSpace(attrs["tvg-name"])
