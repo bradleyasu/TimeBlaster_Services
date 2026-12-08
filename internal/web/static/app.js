@@ -14,6 +14,7 @@
 
   var state = null;
   var sounds = [];
+  var alarms = [];
   var ws = null;
   var wsBackoff = 1000;
   var clockTimer = null;
@@ -21,20 +22,42 @@
   // the displayed time ticks locally but stays anchored to the device.
   var clockOffsetMs = 0;
   var editing = null;
+  var currentTab = 'home';
   // guideData is the last schedule fetched; guideChannel is the channel whose
   // listing is on screen. Both are plain data -- nothing about the channel
-  // lineup is baked into this file.
+  // lineup is baked into this file. guideFetchedAt dates it, so Home and Watch
+  // can show "on now" from it and know when it has gone stale.
   var guideData = null;
   var guideChannel = null;
+  var guideFetchedAt = 0;
+  var guideLoading = null;
+  var guideLoadingHours = 0;
+  // watchView is which list the Watch tab shows. It follows the MODE knob
+  // until the viewer picks the other list, and follows it again when the knob
+  // next moves.
+  var watchView = null;
+  var watchViewMode = null;
+  // tvAudio is the TV sound output as the device last accepted it, shared by
+  // the controls on Home, Watch and Settings.
+  var tvAudio = 'hdmi';
+  // The editor's two steppers.
+  var edSnooze = 9;
+  var edAutoStop = 15;
+  var AUTOSTOP_STEPS = [1, 2, 3, 5, 10, 15, 20, 30, 45, 60];
+  var SNOOZE_MAX = 30;
   // The daemon version this page first saw. The assets are compiled into the
   // binary, so a different version later means the code has been redeployed and
   // this page is stale. It is only a baseline from the first health response
-  // onwards -- a deploy before the System tab is ever opened cannot be spotted,
-  // which is why the button does not depend on it.
+  // onwards, which is why the button does not depend on it.
   var loadedVersion = null;
 
   var DAY_NAMES = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
   var DAY_FULL = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  // "On now" on Home and Watch comes from the guide; this much of it is
+  // fetched when the full guide has not been, and refetched once this old.
+  var GUIDE_NOW_HOURS = 6;
+  var GUIDE_FULL_HOURS = 48;
+  var GUIDE_STALE_MS = 10 * 60 * 1000;
 
   function $(id) { return document.getElementById(id); }
 
@@ -126,6 +149,7 @@
     var el = $('conn');
     el.className = 'conn' + (up ? ' up' : '');
     el.title = up ? 'Connected to the Timeblaster' : 'Reconnecting…';
+    $('conn-text').textContent = up ? 'Connected' : 'Reconnecting';
 
     if (up) {
       everConnected = true;
@@ -186,18 +210,30 @@
       case 'alarm_stopped':
       case 'alarm_snoozed':
       case 'alarms_changed':
-      case 'schedule_changed':
-      case 'channel_changed':
+        // Alarms changed from the clock or another phone: the list as well as
+        // the snapshot, or a switch here shows something no longer true.
+        refresh();
+        loadAlarms();
+        break;
       case 'channels_changed':
+      case 'schedule_changed':
+        // What is on now may have moved with them.
+        refresh();
+        loadGuide(false, true);
+        break;
+      case 'channel_changed':
       case 'volume_changed':
       case 'hardware_changed':
       case 'wifi_changed':
-      case 'settings_changed':
       case 'screen_changed':
         // Every change refetches the full snapshot. The device is one user and
         // a handful of fields; a correct, simple refresh beats incremental
         // patching that can drift out of step.
         refresh();
+        break;
+      case 'settings_changed':
+        refresh();
+        loadSettings();
         break;
       case 'firmware_changed':
         renderFirmware(msg.data);
@@ -220,18 +256,21 @@
     }
     renderClock();
     renderRinging();
-    renderAlarms();
-    renderChannels();
-    renderSettings();
-    renderSystem();
+    renderHome();
+    renderVolume();
+    renderWatch();
+    renderWiFi();
+    if (currentTab === 'settings') renderSystem();
   }
 
   function deviceNow() { return new Date(Date.now() + clockOffsetMs); }
 
   function pad(n) { return n < 10 ? '0' + n : String(n); }
 
+  function use24h() { return !!(state && state.clock && state.clock.clock_24h); }
+
   function formatTime(d, force24) {
-    var use24 = force24 !== undefined ? force24 : (state && state.clock && state.clock.clock_24h);
+    var use24 = force24 !== undefined ? force24 : use24h();
     var h = d.getHours(), m = pad(d.getMinutes());
     if (use24) return pad(h) + ':' + m;
     var suffix = h >= 12 ? 'PM' : 'AM';
@@ -239,99 +278,274 @@
     return h12 + ':' + m + ' ' + suffix;
   }
 
-  function formatHM(hour, minute) {
+  // timeHTML is a time for a big display: the digits, with AM/PM set small
+  // beside them rather than at the same size.
+  function timeHTML(d) {
+    var t = formatTime(d);
+    var sp = t.indexOf(' ');
+    if (sp < 0) return escapeHTML(t);
+    return escapeHTML(t.slice(0, sp)) + '<span class="suffix">' + escapeHTML(t.slice(sp + 1)) + '</span>';
+  }
+
+  function hmDate(hour, minute) {
     var d = new Date();
     d.setHours(hour, minute, 0, 0);
-    return formatTime(d);
+    return d;
   }
 
   function renderClock() {
     var now = deviceNow();
-    $('clock').textContent = formatTime(now);
+    $('clock').innerHTML = timeHTML(now);
+    if (!$('ringing').hidden) $('ringing-time').innerHTML = timeHTML(now);
 
     var tz = (state && state.clock && state.clock.timezone) || '';
     $('clock-sub').textContent = now.toLocaleDateString(undefined, {
-      weekday: 'long', month: 'short', day: 'numeric'
-    }) + (tz ? ' · ' + tz : '');
+      weekday: 'long', month: 'long', day: 'numeric'
+    });
+    $('clock-sub').title = tz;
 
     var next = state && state.alarms && state.alarms.next;
-    $('next-alarm').textContent = next
-      ? 'Next alarm ' + describeWhen(new Date(next.at)) + (next.label ? ' · ' + next.label : '')
-      : 'No alarms scheduled';
+    if (next) {
+      var at = new Date(next.at);
+      $('next-alarm').textContent = describeWhen(at) + (next.label ? ' · ' + next.label : '');
+      $('next-alarm-in').textContent = countdown(at);
+    } else {
+      $('next-alarm').textContent = 'No alarms scheduled';
+      $('next-alarm-in').textContent = '';
+    }
+
+    // Progress bars and "on now" move on the minute, not every second.
+    var minute = now.getMinutes();
+    if (minute !== renderClock.lastMinute) {
+      renderClock.lastMinute = minute;
+      renderHome();
+      renderWatch();
+    }
   }
 
   function describeWhen(at) {
     var now = deviceNow();
     var mins = Math.round((at - now) / 60000);
-    if (mins < 60) return 'in ' + Math.max(mins, 0) + ' min';
-    if (at.toDateString() === now.toDateString()) return 'today at ' + formatTime(at);
+    if (mins < 60) return 'In ' + Math.max(mins, 0) + ' min';
+    if (at.toDateString() === now.toDateString()) return 'Today, ' + formatTime(at);
     var tomorrow = new Date(now.getTime() + 86400000);
-    if (at.toDateString() === tomorrow.toDateString()) return 'tomorrow at ' + formatTime(at);
-    return DAY_FULL[at.getDay()] + ' at ' + formatTime(at);
+    if (at.toDateString() === tomorrow.toDateString()) return 'Tomorrow, ' + formatTime(at);
+    return DAY_FULL[at.getDay()] + ', ' + formatTime(at);
+  }
+
+  function countdown(at) {
+    var mins = Math.max(0, Math.round((at - deviceNow()) / 60000));
+    if (mins < 60) return 'in ' + mins + ' min';
+    var h = Math.floor(mins / 60), m = mins % 60;
+    if (h >= 24) return 'in ' + Math.floor(h / 24) + 'd ' + (h % 24) + 'h';
+    return 'in ' + h + 'h ' + m + 'm';
+  }
+
+  // --- Ringing --------------------------------------------------------------
+
+  function alarmByID(id) {
+    for (var i = 0; i < alarms.length; i++) if (alarms[i].id === id) return alarms[i];
+    return null;
+  }
+
+  function findSound(id) {
+    for (var i = 0; i < sounds.length; i++) if (sounds[i].id === id) return sounds[i];
+    return null;
+  }
+
+  // soundName names a sound for display. An alarm with no sound of its own
+  // uses the default, shown by name when the default is a sound that exists.
+  function soundName(id) {
+    if (!id) {
+      var def = findSound(savedSettings && savedSettings.default_sound_id);
+      return def ? def.name : 'Default sound';
+    }
+    var s = findSound(id);
+    return s ? s.name : id;
   }
 
   function renderRinging() {
     var active = state && state.alarms && state.alarms.active;
-    var el = $('ringing');
-    if (!active) { el.hidden = true; return; }
-    el.hidden = false;
-    $('ringing-label').textContent = active.state === 'snoozed'
-      ? 'SNOOZED' + (active.snooze_until ? ' UNTIL ' + formatTime(new Date(active.snooze_until)) : '')
-      : (active.label ? active.label.toUpperCase() : 'ALARM');
-    $('btn-snooze').disabled = active.state !== 'ringing';
+    var ringing = !!active && active.state === 'ringing';
+    var snoozed = !!active && active.state === 'snoozed';
+
+    $('ringing').hidden = !ringing;
+    $('snoozed').hidden = !snoozed;
+
+    if (snoozed) {
+      $('snoozed-label').textContent = 'Snoozed' +
+        (active.snooze_until ? ' until ' + formatTime(new Date(active.snooze_until)) : '') +
+        (active.label ? ' · ' + active.label : '');
+    }
+    if (!ringing) return;
+
+    $('ringing-time').innerHTML = timeHTML(deviceNow());
+    $('ringing-label').textContent = active.label || 'Alarm';
+    $('ringing-sub').textContent = soundName(active.sound_id) +
+      (active.auto_stop_at ? ' · stops ringing at ' + formatTime(new Date(active.auto_stop_at)) : '');
+
+    var a = alarmByID(active.alarm_id);
+    var snoozeMin = a ? a.snooze_minutes : null;
+    // An alarm with snooze set to zero cannot be snoozed; offering the button
+    // would only produce an error at the worst possible moment.
+    $('btn-snooze').hidden = snoozeMin === 0;
+    $('btn-snooze').textContent = snoozeMin ? 'Snooze ' + snoozeMin + ' min' : 'Snooze';
+  }
+
+  // --- Home -------------------------------------------------------------------
+
+  function screenInfo() { return (state && state.screen) || {}; }
+
+  function renderHome() {
+    if (!state) return;
+    var scr = screenInfo();
+    var mode = scr.mode || 'tv';
+    var showing = scr.showing || {};
+    var num = showing.number || (state.media && state.media.current_channel) || '';
+    var name = showing.name || (state.media && state.media.current_channel_name) || '';
+
+    $('now-sound').textContent = 'Sound: ' + (tvAudio === 'speaker' ? 'Clock' : 'HDMI');
+    $('quick-sound-label').textContent = tvAudio === 'speaker' ? 'Sound: Clock' : 'Sound: HDMI';
+    $('btn-quick-standby').disabled = mode !== 'tv';
+
+    var badge = (scr.title || 'TV').toUpperCase();
+    var prog = null, next = null;
+
+    if (mode === 'ambience') {
+      $('now-badge').textContent = badge + (num ? ' · ' + num : '');
+      $('now-channel').textContent = 'Ambience';
+      $('now-title').textContent = name || (num ? 'Ambience ' + num : 'Nothing playing');
+      $('now-times').textContent = '';
+      $('now-next').textContent = 'Looping videos. Turn the CHANNEL knob to change.';
+    } else if (!num) {
+      $('now-badge').textContent = badge;
+      $('now-channel').textContent = '';
+      $('now-title').textContent = 'Standby image';
+      $('now-times').textContent = '';
+      $('now-next').textContent = 'Turn the CHANNEL knob, or pick a channel in Watch.';
+    } else {
+      $('now-badge').textContent = badge + ' · CH ' + num;
+      var pn = programmesAround(num);
+      prog = pn.now; next = pn.next;
+      $('now-channel').textContent = name + (prog && prog.subTitle ? ' · ' + prog.subTitle : '');
+      $('now-title').textContent = prog ? (prog.title || 'Untitled') : name;
+      $('now-times').textContent = prog
+        ? formatTime(new Date(prog.start)) + ' – ' + formatTime(new Date(prog.stop)) : '';
+      $('now-next').textContent = next
+        ? 'Next: ' + (next.title || 'Untitled') + ' · ' + formatTime(new Date(next.start))
+        : (prog ? '' : 'Listings are loading…');
+    }
+
+    $('now-progress-wrap').hidden = !prog;
+    if (prog) $('now-progress').style.width = progressPercent(prog) + '%';
+  }
+
+  function progressPercent(p) {
+    var start = new Date(p.start).getTime(), stop = new Date(p.stop).getTime();
+    var now = deviceNow().getTime();
+    if (stop <= start) return 0;
+    return Math.max(0, Math.min(100, (now - start) / (stop - start) * 100));
+  }
+
+  // programmesAround finds what is on a channel now, and what follows, from
+  // whatever guide has been fetched. Both are null when nothing is known.
+  function programmesAround(number) {
+    var out = { now: null, next: null };
+    var chans = (guideData && guideData.channels) || [];
+    var chan = null;
+    for (var i = 0; i < chans.length; i++) if (chans[i].number === number) chan = chans[i];
+    if (!chan) return out;
+    var nowMs = deviceNow().getTime();
+    var progs = chan.programmes || [];
+    for (var j = 0; j < progs.length; j++) {
+      var s = new Date(progs[j].start).getTime(), e = new Date(progs[j].stop).getTime();
+      if (nowMs >= s && nowMs < e) { out.now = progs[j]; out.next = progs[j + 1] || null; break; }
+      if (s > nowMs) { out.next = progs[j]; break; }
+    }
+    return out;
   }
 
   // --- Alarms -------------------------------------------------------------
 
+  function renderVolume() {
+    if (!state || !state.audio) return;
+    var pct = state.audio.volume_percent;
+    $('volume-readout').textContent = pct + '%';
+    $('volume-bar').style.width = Math.max(0, Math.min(100, pct)) + '%';
+    $('volume-hint').textContent = state.audio.volume_authoritative
+      ? 'Set by the VOLUME knob on the Timeblaster.'
+      : 'Starting value; the VOLUME knob takes over as soon as it is moved.';
+  }
+
   function renderAlarms() {
     var list = $('alarm-list');
     list.innerHTML = '';
-    var alarms = (state && state.alarms_list) || window.__alarms || [];
 
     if (!alarms.length) {
-      var empty = document.createElement('div');
-      empty.className = 'empty';
-      empty.textContent = 'No alarms yet. Tap NEW ALARM to add one.';
-      list.appendChild(empty);
+      list.appendChild(emptyRow('No alarms yet. Tap + to add one.'));
       return;
     }
 
     alarms.forEach(function (a) {
       var card = document.createElement('div');
-      card.className = 'card' + (a.enabled ? '' : ' off');
+      card.className = 'card alarm' + (a.enabled ? '' : ' off');
 
-      var main = document.createElement('div');
-      main.className = 'card-main';
-      main.innerHTML =
-        '<div class="card-time">' + escapeHTML(formatHM(a.hour, a.minute)) + '</div>' +
-        '<div class="card-sub">' + escapeHTML(a.repeat_label) +
-        (a.label ? ' · ' + escapeHTML(a.label) : '') +
-        (a.sound_id ? ' · ' + escapeHTML(a.sound_id) : '') + '</div>';
-      main.addEventListener('click', function () { openEditor(a); });
+      var top = document.createElement('div');
+      top.className = 'alarm-top';
+      var time = document.createElement('div');
+      time.className = 'alarm-time';
+      time.innerHTML = timeHTML(hmDate(a.hour, a.minute));
+      top.appendChild(time);
 
       var sw = document.createElement('label');
       sw.className = 'switch';
       var cb = document.createElement('input');
       cb.type = 'checkbox';
       cb.checked = !!a.enabled;
+      cb.setAttribute('aria-label', 'Alarm on');
+      // The switch toggles the alarm; it must not also open the editor.
+      sw.addEventListener('click', function (e) { e.stopPropagation(); });
       cb.addEventListener('change', function () {
         api('POST', 'api/alarms/' + a.id + '/enabled', { enabled: cb.checked })
           .then(loadAlarms)
+          .then(refresh)
           .catch(function (e) { cb.checked = !cb.checked; fail(e); });
       });
       sw.appendChild(cb);
       sw.appendChild(document.createElement('span'));
+      top.appendChild(sw);
+      card.appendChild(top);
 
-      card.appendChild(main);
-      card.appendChild(sw);
+      var meta = document.createElement('div');
+      meta.className = 'alarm-meta';
+      var summary = soundName(a.sound_id) + ' · ' +
+        (a.snooze_minutes ? 'snooze ' + a.snooze_minutes + ' min' : 'no snooze');
+      meta.innerHTML = '<span class="strong">' + escapeHTML(a.label || 'Alarm') + '</span>' +
+        '<span class="muted">' + escapeHTML(a.repeat_days ? summary : a.repeat_label + ' · ' + summary) + '</span>';
+      card.appendChild(meta);
+
+      if (a.repeat_days) {
+        var days = document.createElement('div');
+        days.className = 'alarm-days';
+        DAY_NAMES.forEach(function (n, i) {
+          var d = document.createElement('span');
+          d.className = 'alarm-day' + ((a.repeat_days & (1 << i)) ? ' on' : '');
+          d.textContent = n;
+          days.appendChild(d);
+        });
+        card.appendChild(days);
+      }
+
+      card.addEventListener('click', function () { openEditor(a); });
       list.appendChild(card);
     });
   }
 
   function loadAlarms() {
     return api('GET', 'api/alarms').then(function (d) {
-      window.__alarms = (d && d.alarms) || [];
+      alarms = (d && d.alarms) || [];
       renderAlarms();
+      renderRinging();
     }).catch(fail);
   }
 
@@ -346,12 +560,11 @@
 
   // editorTime reads the chosen time, or reports why it cannot.
   //
-  // The native picker cannot produce an impossible time, so most of what this
-  // used to guard against is gone with the number fields. It still rejects
-  // rather than assumes: the field can be left empty, and a browser without
-  // time-input support falls back to a plain text box that accepts anything.
-  // Defaulting to an hour nobody chose is the one failure an alarm clock cannot
-  // have, and a silent default is indistinguishable from it having worked.
+  // The native picker cannot produce an impossible time, but the field can be
+  // left empty, and a browser without time-input support falls back to a plain
+  // text box that accepts anything. Defaulting to an hour nobody chose is the
+  // one failure an alarm clock cannot have, and a silent default is
+  // indistinguishable from it having worked.
   function editorTime() {
     var raw = String($('ed-time').value).trim();
     var m = /^(\d{1,2}):(\d{2})$/.exec(raw);
@@ -366,15 +579,41 @@
     return { hour: hour, minute: minute };
   }
 
+  function renderSteppers() {
+    $('ed-snooze-value').textContent = edSnooze ? edSnooze + ' min' : 'Off';
+    $('ed-snooze-dec').disabled = edSnooze <= 0;
+    $('ed-snooze-inc').disabled = edSnooze >= SNOOZE_MAX;
+    $('ed-autostop-value').textContent = edAutoStop + ' min';
+    $('ed-autostop-dec').disabled = edAutoStop <= AUTOSTOP_STEPS[0];
+    $('ed-autostop-inc').disabled = edAutoStop >= AUTOSTOP_STEPS[AUTOSTOP_STEPS.length - 1];
+  }
+
+  // stepAutoStop moves to the next sensible value either way. An alarm saved
+  // from the old slider may hold a value between the steps; it moves to the
+  // nearest step in the direction pressed rather than jumping past it.
+  function stepAutoStop(dir) {
+    var i;
+    if (dir > 0) {
+      for (i = 0; i < AUTOSTOP_STEPS.length; i++) {
+        if (AUTOSTOP_STEPS[i] > edAutoStop) { edAutoStop = AUTOSTOP_STEPS[i]; break; }
+      }
+    } else {
+      for (i = AUTOSTOP_STEPS.length - 1; i >= 0; i--) {
+        if (AUTOSTOP_STEPS[i] < edAutoStop) { edAutoStop = AUTOSTOP_STEPS[i]; break; }
+      }
+    }
+    renderSteppers();
+  }
+
   function openEditor(a) {
     editing = a || null;
-    $('editor-title').textContent = a ? 'EDIT ALARM' : 'NEW ALARM';
+    $('editor-title').textContent = a ? 'Edit alarm' : 'New alarm';
     setEditorTime(a ? a.hour : 7, a ? a.minute : 0);
+    $('ed-time').classList.remove('invalid');
     $('ed-label').value = a ? (a.label || '') : '';
-    $('ed-snooze').value = a ? a.snooze_minutes : 9;
-    $('ed-snooze-value').textContent = $('ed-snooze').value;
-    $('ed-autostop').value = a ? a.auto_stop_minutes : 15;
-    $('ed-autostop-value').textContent = $('ed-autostop').value;
+    edSnooze = a ? a.snooze_minutes : 9;
+    edAutoStop = a ? a.auto_stop_minutes : 15;
+    renderSteppers();
     $('ed-delete').hidden = !a;
 
     var mask = a ? a.repeat_days : 0;
@@ -385,6 +624,7 @@
       b.type = 'button';
       b.className = 'day' + ((mask & (1 << i)) ? ' on' : '');
       b.textContent = name;
+      b.setAttribute('aria-label', DAY_FULL[i]);
       b.dataset.bit = String(1 << i);
       b.addEventListener('click', function () { b.classList.toggle('on'); });
       days.appendChild(b);
@@ -418,8 +658,8 @@
       label: $('ed-label').value,
       repeat_days: mask,
       sound_id: $('ed-sound').value,
-      snooze_minutes: parseInt($('ed-snooze').value, 10),
-      auto_stop_minutes: parseInt($('ed-autostop').value, 10)
+      snooze_minutes: edSnooze,
+      auto_stop_minutes: edAutoStop
     };
     if (!editing) body.enabled = true;
 
@@ -431,88 +671,100 @@
       closeEditor();
       toast('Alarm saved');
       return loadAlarms();
-    }).catch(fail);
+    }).then(refresh).catch(fail);
   }
 
   function deleteAlarm() {
     if (!editing) return;
+    if (!confirm('Delete this alarm?')) return;
     api('DELETE', 'api/alarms/' + editing.id).then(function () {
       closeEditor();
       toast('Alarm deleted');
       return loadAlarms();
-    }).catch(fail);
+    }).then(refresh).catch(fail);
   }
 
-  // --- Television ---------------------------------------------------------
+  function previewSound(id) {
+    if (!id) id = (savedSettings && savedSettings.default_sound_id) || (sounds[0] && sounds[0].id);
+    if (!id) { toast('There are no alarm sounds to preview.'); return; }
+    api('POST', 'api/sounds/' + encodeURIComponent(id) + '/preview')
+      .then(function () { toast('Playing ' + soundName(id) + ' on the alarm speaker'); })
+      .catch(fail);
+  }
 
-  // The TV tab follows the mode knob: ErsatzTV's channels in TV mode, the
-  // ambience folders in ambience mode. A mode added later shows its name and
-  // a note rather than a list it does not have.
-  function renderChannels() {
+  // --- Watch --------------------------------------------------------------
+
+  // The Watch tab shows either list, but the MODE knob decides what the
+  // television is doing; the app cannot change mode. TV channels can be chosen
+  // from here only while the television is in TV or Guide mode, and the
+  // ambience folders are chosen with the CHANNEL knob alone.
+  function renderWatch() {
+    if (!state) return;
+    var scr = screenInfo();
+    var mode = scr.mode || 'tv';
+
+    // Follow the knob whenever it moves; otherwise keep the viewer's choice.
+    if (watchViewMode !== mode) {
+      watchViewMode = mode;
+      watchView = mode === 'ambience' ? 'ambience' : 'tv';
+    }
+    Array.prototype.forEach.call($('watch-seg').children, function (b) {
+      b.classList.toggle('on', b.dataset.view === watchView);
+    });
+
+    $('tv-mode').innerHTML = 'The MODE knob has the TV on <b>' + escapeHTML(scr.title || 'TV') + '</b>';
+    $('btn-clear-channel').hidden = mode !== 'tv';
+
     var list = $('channel-list');
     list.innerHTML = '';
-    var screen = (state && state.screen) || {};
-    var mode = screen.mode || 'tv';
-
-    var kv = $('tv-mode');
-    kv.innerHTML = '';
-    var row = document.createElement('div');
-    row.className = 'kv-row';
-    row.innerHTML = '<span class="name">Mode</span><span class="value">' +
-      escapeHTML(screen.title || 'TV') + '</span>';
-    kv.appendChild(row);
-
-    $('btn-clear-channel').hidden = mode !== 'tv';
-    if (mode === 'ambience') {
-      renderAmbience(list, screen);
-      return;
+    if (watchView === 'ambience') {
+      renderAmbience(list, scr, mode === 'ambience');
+    } else {
+      renderTVChannels(list, mode);
     }
-    if (mode !== 'tv' && mode !== 'guide') {
-      $('tv-hint').textContent = 'Turn the mode knob to TV to choose a channel here.';
-      return;
+  }
+
+  function renderTVChannels(list, mode) {
+    var tunable = mode === 'tv' || mode === 'guide';
+    if (!tunable) {
+      $('tv-hint').textContent = 'Turn the MODE knob to TV to choose a channel here.';
+    } else {
+      $('tv-hint').textContent = (mode === 'guide'
+        ? 'The guide is on. The channel you choose plays in its corner. '
+        : '') +
+        'The CHANNEL knob is in charge: a choice here holds until the knob is next moved.';
     }
-    $('tv-hint').textContent = (mode === 'guide'
-      ? 'The guide is on. The channel you choose plays in its corner. '
-      : '') +
-      'The channel knob on the Timeblaster is authoritative. ' +
-      'Choosing here holds until the knob is next moved.';
 
     var channels = (state && state.channels) || [];
     var current = state && state.media && state.media.current_channel;
 
     if (!channels.length) {
-      var empty = document.createElement('div');
-      empty.className = 'empty';
-      empty.textContent = (state && state.media && state.media.ersatztv_reachable)
+      list.appendChild(emptyRow((state && state.media && state.media.ersatztv_reachable)
         ? 'ErsatzTV has no channels configured yet.'
-        : 'ErsatzTV is not reachable.';
-      list.appendChild(empty);
+        : 'ErsatzTV is not reachable.'));
       return;
     }
 
     channels.forEach(function (c) {
-      var card = document.createElement('div');
-      card.className = 'card' + (c.number === current ? ' selected' : '');
-      card.innerHTML =
-        '<div class="card-main">' +
-        '<div class="card-time">' + escapeHTML(c.number) + '</div>' +
-        '<div class="card-sub">' + escapeHTML(c.name || '') + '</div>' +
-        '</div>';
-      card.addEventListener('click', function () {
+      var on = tunable && c.number === current;
+      var pn = programmesAround(c.number);
+      var sub = pn.now
+        ? (pn.now.title || 'Untitled') + ' · until ' + formatTime(new Date(pn.now.stop))
+        : (pn.next ? 'Next: ' + (pn.next.title || 'Untitled') + ' at ' + formatTime(new Date(pn.next.start)) : '');
+      list.appendChild(channelRow(c.number, c.name || ('Channel ' + c.number), sub, on, tunable, function () {
         api('POST', 'api/channels/select', { number: c.number })
           .then(function () { toast('Channel ' + c.number); return refresh(); })
           .catch(fail);
-      });
-      list.appendChild(card);
+      }));
     });
   }
 
   // renderAmbience lists the ambience folders. They are chosen with the channel
   // knob only: the list is for seeing what is there and what is playing.
-  function renderAmbience(list, screen) {
-    var channels = screen.ambience_channels || [];
-    var playing = screen.showing && screen.showing.number;
-    var dir = screen.ambience_dir || 'the ambient folder';
+  function renderAmbience(list, scr, active) {
+    var channels = scr.ambience_channels || [];
+    var playing = active && scr.showing && scr.showing.number;
+    var dir = scr.ambience_dir || 'the ambient folder';
 
     if (!channels.length) {
       $('tv-hint').textContent = '';
@@ -520,19 +772,43 @@
         dir + '/ch1, ' + dir + '/ch2, and so on.'));
       return;
     }
-    $('tv-hint').textContent = 'The channel knob picks an ambience channel. ' +
-      'Add more as numbered folders in ' + dir + '.';
+    $('tv-hint').textContent = (active ? '' : 'Turn the MODE knob to Ambience to play these. ') +
+      'The CHANNEL knob picks an ambience channel. Add more as numbered folders in ' + dir + '.';
 
     channels.forEach(function (c) {
-      var card = document.createElement('div');
-      card.className = 'card' + (String(c.number) === playing ? ' selected' : '');
-      card.innerHTML =
-        '<div class="card-main">' +
-        '<div class="card-time">' + escapeHTML(String(c.number)) + '</div>' +
-        '<div class="card-sub">' + escapeHTML(c.name || ('Ambience ' + c.number)) + '</div>' +
-        '</div>';
-      list.appendChild(card);
+      var sub = c.shuffle ? 'Shuffled videos' : 'Looping videos';
+      list.appendChild(channelRow(String(c.number), c.name || ('Ambience ' + c.number), sub,
+        String(c.number) === playing, false, null));
     });
+  }
+
+  function channelRow(number, name, sub, selected, tappable, onTap) {
+    var row = document.createElement('div');
+    row.className = 'channel' + (selected ? ' selected' : '') + (tappable ? ' tappable' : '');
+    row.innerHTML =
+      '<div class="channel-num">' + escapeHTML(number) + '</div>' +
+      '<div class="channel-text"><div class="channel-name">' + escapeHTML(name) + '</div>' +
+      (sub ? '<div class="channel-sub">' + escapeHTML(sub) + '</div>' : '') + '</div>' +
+      (selected ? '<span class="on-pill">On TV</span>' : '');
+    if (tappable && onTap) row.addEventListener('click', onTap);
+    return row;
+  }
+
+  function renderTVAudio() {
+    ['watch-audio', 'set-tv-audio'].forEach(function (id) {
+      Array.prototype.forEach.call($(id).children, function (b) {
+        b.classList.toggle('on', b.dataset.audio === tvAudio);
+      });
+    });
+    renderHome();
+  }
+
+  function chooseTVAudio(value) {
+    if (value !== 'hdmi' && value !== 'speaker') return;
+    if (value === tvAudio) return;
+    tvAudio = value;
+    renderTVAudio();
+    saveSettings(false);
   }
 
   // --- TV guide -------------------------------------------------------------
@@ -541,25 +817,49 @@
   // numbers and their names all arrive as data, so adding a channel in ErsatzTV
   // makes it appear here with no change to this file.
 
-  function loadGuide(force) {
+  // loadGuide fetches the schedule. The Guide tab asks for two days; Home and
+  // Watch only need what is on now, so quietly ask for a few hours unless the
+  // full guide is already loaded.
+  function loadGuide(force, quiet) {
+    var full = !quiet || (guideData && guideData.hours >= GUIDE_FULL_HOURS);
+    var hours = full ? GUIDE_FULL_HOURS : GUIDE_NOW_HOURS;
     var list = $('guide-list');
-    if (force || !guideData) {
-      list.innerHTML = '<div class="empty">Loading the schedule\u2026</div>';
+    if (!quiet && (force || !guideData || guideData.hours < GUIDE_FULL_HOURS)) {
+      list.innerHTML = '<div class="empty">Loading the schedule…</div>';
     }
-    return api('GET', 'api/guide?hours=48')
-      .then(function (g) { guideData = g; renderGuide(); })
+    // A fetch already under way is reused only if it asks for enough: a quiet
+    // few hours for Home must not stand in for the two days the Guide needs.
+    if (guideLoading && !force && guideLoadingHours >= hours) return guideLoading;
+    guideLoadingHours = hours;
+    var fetching = api('GET', 'api/guide?hours=' + hours)
+      .then(function (g) {
+        if (g) g.hours = hours;
+        guideData = g;
+        guideFetchedAt = Date.now();
+        renderGuide();
+        renderHome();
+        renderWatch();
+      })
       .catch(function (e) {
+        if (quiet) return;
         list.innerHTML = '';
-        var empty = document.createElement('div');
-        empty.className = 'empty';
-        empty.textContent = 'Could not load the guide: ' + e.message;
-        list.appendChild(empty);
+        list.appendChild(emptyRow('Could not load the guide: ' + e.message));
+      })
+      .then(function () {
+        // Only the latest fetch clears the marker; an older, smaller one that
+        // finishes late must not make a newer one look done.
+        if (guideLoading === fetching) { guideLoading = null; guideLoadingHours = 0; }
       });
+    guideLoading = fetching;
+    return fetching;
   }
+
+  function guideIsStale() { return !guideData || Date.now() - guideFetchedAt > GUIDE_STALE_MS; }
 
   function renderGuide() {
     var chips = $('guide-channels');
     var list = $('guide-list');
+    if (!guideData || guideData.hours < GUIDE_FULL_HOURS) return;
     chips.innerHTML = '';
     list.innerHTML = '';
 
@@ -582,7 +882,7 @@
       var chip = document.createElement('button');
       chip.className = 'chip' + (c.number === guideChannel ? ' active' : '');
       chip.textContent = c.number + (c.name ? ' ' + c.name : '');
-      chip.addEventListener('click', function () { guideChannel = c.number; renderGuide(); });
+      chip.addEventListener('click', function () { guideChannel = c.number; renderGuide(); scrollGuideToNow(); });
       chips.appendChild(chip);
     });
 
@@ -595,34 +895,49 @@
       list.appendChild(emptyRow('Nothing is scheduled on this channel.'));
       return;
     }
-    $('guide-hint').textContent = progs.length + ' programmes \u00b7 tap one to tune this channel';
+    $('guide-hint').textContent = (chan.name || 'Channel ' + chan.number) + ' · tap a programme to tune';
 
-    var nowMs = Date.now() + clockOffsetMs;
+    var mode = screenInfo().mode || 'tv';
+    var watching = (mode === 'tv' || mode === 'guide') && current === guideChannel;
+    var nowMs = deviceNow().getTime();
     var lastDay = '';
     var html = '';
     progs.forEach(function (p) {
       var start = new Date(p.start);
       var stop = new Date(p.stop);
+      // Finished programmes are history, not a guide.
+      if (stop.getTime() <= nowMs) return;
       var day = dayLabel(start, nowMs);
+      var on = nowMs >= start.getTime() && nowMs < stop.getTime();
+      if (on) day = dayLabel(new Date(nowMs), nowMs);
       if (day !== lastDay) {
         html += '<div class="guide-day">' + escapeHTML(day) + '</div>';
         lastDay = day;
       }
-      var on = nowMs >= start.getTime() && nowMs < stop.getTime();
       html += '<div class="guide-row' + (on ? ' now' : '') + '">' +
-        '<div class="guide-time">' + escapeHTML(formatTime(start)) + '</div>' +
-        '<div class="guide-body">' +
-        '<div class="guide-title">' + escapeHTML(p.title || 'Untitled') +
+        '<div class="guide-time">' + escapeHTML(formatTime(start)) +
         (on ? '<span class="guide-badge">NOW</span>' : '') + '</div>' +
+        '<div class="guide-body">' +
+        '<div class="guide-title">' + escapeHTML(p.title || 'Untitled') + '</div>' +
         (p.subTitle ? '<div class="guide-sub">' + escapeHTML(p.subTitle) + '</div>' : '') +
         // In full for what is on now; two lines for the rest, so 48 hours of
         // listings stays a list rather than a wall of synopses.
         (p.description ? '<div class="guide-desc">' + escapeHTML(p.description) + '</div>' : '') +
+        (on ? '<div class="guide-now-extra">' +
+          '<div class="guide-left"><div class="progress"><div class="progress-fill" style="width:' +
+          progressPercent(p).toFixed(1) + '%"></div></div>' +
+          escapeHTML(Math.max(1, Math.round((stop.getTime() - nowMs) / 60000)) + ' min left') + '</div>' +
+          (watching
+            ? '<span class="guide-tune watching">Watching on the TV</span>'
+            : '<button class="guide-tune">Watch on the TV</button>') +
+          '</div>' : '') +
         '</div></div>';
     });
     list.innerHTML = html;
+  }
 
-    var onNow = list.querySelector('.guide-row.now');
+  function scrollGuideToNow() {
+    var onNow = $('guide-list').querySelector('.guide-row.now');
     if (onNow && onNow.scrollIntoView) onNow.scrollIntoView({ block: 'center' });
   }
 
@@ -638,9 +953,9 @@
       return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() &&
         a.getDate() === b.getDate();
     };
-    if (same(d, new Date(nowMs))) return 'TODAY';
-    if (same(d, new Date(nowMs + 86400000))) return 'TOMORROW';
-    return d.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }).toUpperCase();
+    if (same(d, new Date(nowMs))) return 'Today';
+    if (same(d, new Date(nowMs + 86400000))) return 'Tomorrow';
+    return d.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
   }
 
   // --- Settings -------------------------------------------------------------
@@ -664,29 +979,25 @@
     return api('GET', 'api/sounds').then(function (d) {
       sounds = (d && d.sounds) || [];
       // Keep whatever is already chosen. loadSettings owns which sound is the
-      // default and fills this from /api/settings; guessing from a state key
-      // that does not exist only risked disagreeing with it.
+      // default and fills this from /api/settings.
       fillSoundSelect($('set-sound'), $('set-sound').value);
 
       var list = $('sound-list');
       list.innerHTML = '';
       sounds.forEach(function (s) {
-        var card = document.createElement('div');
-        card.className = 'card';
-        card.innerHTML = '<div class="card-main"><div class="card-title">' +
-          escapeHTML(s.name) + '</div><div class="card-sub">' +
-          escapeHTML(s.id) + (s.fallback ? ' · built in' : '') + '</div></div>';
+        var row = document.createElement('div');
+        row.className = 'row';
+        row.innerHTML = '<span>' + escapeHTML(s.name) +
+          '<span class="row-sub">' + escapeHTML(s.id) + (s.fallback ? ' · built in' : '') + '</span></span>';
         var btn = document.createElement('button');
-        btn.className = 'btn small';
-        btn.textContent = 'PLAY';
-        btn.addEventListener('click', function () {
-          api('POST', 'api/sounds/' + encodeURIComponent(s.id) + '/preview')
-            .then(function () { toast('Playing ' + s.name + ' on the alarm speaker'); })
-            .catch(fail);
-        });
-        card.appendChild(btn);
-        list.appendChild(card);
+        btn.className = 'round-btn accent';
+        btn.setAttribute('aria-label', 'Play ' + s.name);
+        btn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14"><path class="fill" d="M7 4v16l13-8z"></path></svg>';
+        btn.addEventListener('click', function () { previewSound(s.id); });
+        row.appendChild(btn);
+        list.appendChild(row);
       });
+      renderAlarms();
     }).catch(fail);
   }
 
@@ -698,12 +1009,7 @@
   function loadSettings() {
     return api('GET', 'api/settings').then(function (s) {
       savedSettings = s;
-      $('set-timezone').value = s.timezone || '';
-      $('set-clock24').checked = !!s.clock_24h;
-      $('set-display-on').checked = !!s.display_on;
-        fillSoundSelect($('set-sound'), s.default_sound_id);
-      $('set-tv-audio').value = s.tv_audio_output || 'hdmi';
-    applyRemoteAccess(s);
+      applySettings(s);
     }).catch(fail);
   }
 
@@ -711,12 +1017,15 @@
   // rejected change visibly snaps back rather than leaving the form showing
   // something the device never accepted.
   function applySettings(s) {
-    $('set-timezone').value = s.timezone || '';
+    // The timezone is left alone while it is being typed into.
+    if (document.activeElement !== $('set-timezone')) $('set-timezone').value = s.timezone || '';
     $('set-clock24').checked = !!s.clock_24h;
     $('set-display-on').checked = !!s.display_on;
-    $('set-tv-audio').value = s.tv_audio_output || 'hdmi';
+    tvAudio = s.tv_audio_output || 'hdmi';
+    renderTVAudio();
     applyRemoteAccess(s);
     fillSoundSelect($('set-sound'), s.default_sound_id);
+    renderAlarms();
   }
 
   // saveSettings sends the whole document, because the API compares against
@@ -737,7 +1046,7 @@
     return api('PUT', 'api/settings', {
       timezone: timezone,
       clock_24h: $('set-clock24').checked,
-      tv_audio_output: $('set-tv-audio').value,
+      tv_audio_output: tvAudio,
       remote_access_enabled: $('set-remote').checked,
       display_on: $('set-display-on').checked,
       default_sound_id: $('set-sound').value,
@@ -745,8 +1054,7 @@
       // has to be sent, because the device compares the whole settings document
       // against what it holds and would read a missing value as false --
       // switching the overlay off permanently, with nothing left to switch it
-      // back on. The setting itself is untouched on the device, so restoring
-      // the control is all that re-adding it would take.
+      // back on.
       channel_overlay_enabled: true
     }).then(function (s) {
       if (s) {
@@ -773,46 +1081,40 @@
     $('set-remote').checked = !!s.remote_access_enabled;
   }
 
-  function renderSettings() {
-    if (!state || !state.audio) return;
-    $('volume-readout').textContent = state.audio.volume_percent + '%';
-    $('volume-hint').textContent = state.audio.volume_authoritative
-      ? 'Set by the physical knob on the Timeblaster.'
-      : 'Starting value; the physical knob takes over as soon as it is moved.';
-  }
-
   // --- System -------------------------------------------------------------
 
-  function renderAppVersion(serverVersion) {
-    var kv = $('app-version');
-    kv.innerHTML = '';
-    var stale = loadedVersion !== null && serverVersion !== loadedVersion;
-
-    var rows = [['Running', serverVersion || '\u2014']];
-    if (stale) rows.push(['This page', loadedVersion]);
-
-    rows.forEach(function (pair) {
+  // kvRows fills a group with name/value rows. statusClass, where given, colours
+  // the value the way the health rows do.
+  function kvRows(el, pairs) {
+    el.innerHTML = '';
+    pairs.forEach(function (p) {
       var row = document.createElement('div');
-      row.className = 'kv-row';
-      row.innerHTML = '<span class="name">' + escapeHTML(pair[0]) + '</span>' +
-        '<span class="value' + (stale ? ' degraded' : '') + '">' +
-        escapeHTML(String(pair[1])) + '</span>';
-      kv.appendChild(row);
+      row.className = 'row';
+      row.innerHTML = '<span>' + escapeHTML(p[0]) + '</span>' +
+        '<span class="value' + (p[2] ? ' ' + p[2] : '') + '">' + escapeHTML(String(p[1])) + '</span>';
+      el.appendChild(row);
     });
+  }
+
+  function renderAppVersion(serverVersion) {
+    var stale = loadedVersion !== null && serverVersion !== loadedVersion;
+    var rows = [['Running', serverVersion || '—', stale ? 'degraded' : '']];
+    if (stale) rows.push(['This app', loadedVersion, 'degraded']);
+    kvRows($('app-version'), rows);
 
     // A label rather than an automatic reload: the user might be part-way
     // through editing an alarm, and pulling the page out from under them to
     // save a tap would be rude.
-    $('btn-refresh-app').textContent = stale ? 'REFRESH APP \u2014 UPDATE READY' : 'REFRESH APP';
+    $('btn-refresh-app').textContent = stale ? 'Refresh app — update ready' : 'Refresh app';
+    $('btn-refresh-app').className = 'btn wide' + (stale ? ' primary' : '');
   }
 
   // refreshApp reloads the companion app.
   //
   // Everything is served with Cache-Control: no-cache, so the browser
   // revalidates and an ordinary reload already picks up new code. The service
-  // worker and Cache Storage are cleared first anyway: sw.js does not register
-  // over plain HTTP today, but it would the moment this is served over HTTPS,
-  // and a stale worker would then quietly serve the old app forever.
+  // worker and Cache Storage are cleared first anyway: a stale worker would
+  // otherwise quietly serve the old app forever.
   //
   // location.reload(true) is deliberately not used -- the argument has been
   // ignored by every current browser for years.
@@ -853,58 +1155,36 @@
 
   function renderSystem() {
     api('GET', 'api/health').then(function (h) {
-      var el = $('health');
-      el.innerHTML = '';
-
-      var overall = document.createElement('div');
-      overall.className = 'health-row';
-      overall.innerHTML = '<span class="name">Overall</span><span class="value ' +
-        cssStatus(h.status) + '">' + escapeHTML(h.status.toUpperCase()) + '</span>';
-      el.appendChild(overall);
-
+      var rows = [['Overall', h.status.toUpperCase(), cssStatus(h.status)]];
       Object.keys(h.components).sort().forEach(function (k) {
-        var row = document.createElement('div');
-        row.className = 'health-row';
         // "disk OK" says less than the number does, and the number is the whole
         // reason the component exists, so it is shown alongside the state.
         var label = h.components[k].toUpperCase();
         if (k === 'disk') {
           var free = diskFreeText(h.details);
-          if (free) label = free + ' free \u00b7 ' + label;
+          if (free) label = free + ' free · ' + label;
         }
-        row.innerHTML = '<span class="name">' + escapeHTML(k) + '</span>' +
-          '<span class="value ' + cssStatus(h.components[k]) + '">' +
-          escapeHTML(label) + '</span>';
-        el.appendChild(row);
+        rows.push([k, label, cssStatus(h.components[k])]);
       });
-
-      var up = document.createElement('div');
-      up.className = 'health-row';
-      up.innerHTML = '<span class="name">Uptime</span><span class="value">' +
-        escapeHTML(h.uptime) + '</span>';
-      el.appendChild(up);
+      rows.push(['Uptime', h.uptime]);
+      kvRows($('health'), rows);
 
       if (loadedVersion === null) loadedVersion = h.version;
       renderAppVersion(h.version);
-    }).catch(function () { /* the system tab is best-effort */ });
+    }).catch(function () { /* the system section is best-effort */ });
 
     loadFirmware();
+    renderWiFi();
+  }
 
+  function renderWiFi() {
     var wifi = (state && state.wifi) || {};
-    var kv = $('wifi-status');
-    kv.innerHTML = '';
-    [
+    kvRows($('wifi-status'), [
       ['Mode', wifi.mode || 'unknown'],
       ['Network', wifi.ssid || '—'],
       ['Address', wifi.ipv4 || '—'],
       ['Hostname', wifi.hostname || (state && state.hostname) || '—']
-    ].forEach(function (pair) {
-      var row = document.createElement('div');
-      row.className = 'kv-row';
-      row.innerHTML = '<span class="name">' + escapeHTML(pair[0]) + '</span>' +
-        '<span class="value">' + escapeHTML(String(pair[1])) + '</span>';
-      kv.appendChild(row);
-    });
+    ]);
   }
 
   // --- Controller firmware -------------------------------------------------
@@ -920,23 +1200,16 @@
 
   function renderFirmware(fw) {
     if (!fw) return;
-    var kv = $('firmware-status');
-    kv.innerHTML = '';
-    [
+    kvRows($('firmware-status'), [
       // Firmware from before versions were reported cannot say what it is.
       ['Running', fw.running || 'unknown'],
-      ['Available', fw.available || '\u2014']
-    ].forEach(function (pair) {
-      var row = document.createElement('div');
-      row.className = 'kv-row';
-      row.innerHTML = '<span class="name">' + escapeHTML(pair[0]) + '</span>' +
-        '<span class="value">' + escapeHTML(pair[1]) + '</span>';
-      kv.appendChild(row);
-    });
+      ['Available', fw.available || '—']
+    ]);
 
     var btn = $('btn-update-firmware');
     btn.disabled = !fw.update_available || fw.updating;
-    btn.textContent = fw.updating ? 'UPDATING\u2026' : 'UPDATE FIRMWARE';
+    btn.textContent = fw.updating ? 'Updating…' : 'Update firmware';
+    btn.className = 'btn wide' + (fw.update_available && !fw.updating ? ' primary' : '');
 
     var hint;
     if (fw.updating) {
@@ -948,21 +1221,21 @@
     } else if (!fw.available) {
       hint = 'There is no firmware on the Timeblaster to install.';
     } else if (fw.running === fw.available) {
-      hint = 'The controller firmware is up to date.';
+      hint = 'The clock firmware is up to date.';
     } else {
       hint = 'The controller is not responding, so it cannot be updated right now.';
     }
     $('firmware-hint').textContent = hint;
 
     if (firmwareWasUpdating && !fw.updating) {
-      if (fw.last_result === 'updated') toast('Controller firmware updated.');
+      if (fw.last_result === 'updated') toast('Clock firmware updated.');
       else if (fw.last_result === 'failed') toast('Firmware update failed: ' + (fw.last_error || 'unknown error'), true);
     }
     firmwareWasUpdating = !!fw.updating;
 
     // The result normally arrives as an event. Polling as well covers a
     // WebSocket that dropped mid-update and would otherwise leave the button
-    // saying UPDATING forever.
+    // saying Updating forever.
     if (fw.updating && !firmwarePoll) {
       firmwarePoll = setInterval(loadFirmware, 3000);
     } else if (!fw.updating && firmwarePoll) {
@@ -986,17 +1259,29 @@
 
   // --- Wiring -------------------------------------------------------------
 
+  var TABS = ['home', 'alarms', 'watch', 'guide', 'settings'];
+
   function selectTab(name) {
-    ['alarms', 'tv', 'guide', 'settings', 'system'].forEach(function (t) {
+    currentTab = name;
+    TABS.forEach(function (t) {
       $('tab-' + t).hidden = t !== name;
     });
     Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
       b.classList.toggle('active', b.dataset.tab === name);
     });
-    if (name === 'system') renderSystem();
-    // Fetched on first open rather than at start-up: it is a couple of days of
-    // scheduling and most sessions never look at it.
-    if (name === 'guide' && !guideData) loadGuide();
+    window.scrollTo(0, 0);
+    if (name === 'settings') renderSystem();
+    // The full guide is fetched on first open rather than at start-up: it is a
+    // couple of days of scheduling and most sessions never look at it.
+    if (name === 'guide') {
+      if (!guideData || guideData.hours < GUIDE_FULL_HOURS || guideIsStale()) {
+        loadGuide(false).then(scrollGuideToNow);
+      } else {
+        renderGuide();
+        scrollGuideToNow();
+      }
+    }
+    if ((name === 'home' || name === 'watch') && guideIsStale()) loadGuide(false, true);
   }
 
   function wire() {
@@ -1004,12 +1289,22 @@
       b.addEventListener('click', function () { selectTab(b.dataset.tab); });
     });
 
+    // Home's shortcuts.
+    $('btn-quick-channels').addEventListener('click', function () { selectTab('watch'); });
+    $('btn-quick-sound').addEventListener('click', function () {
+      chooseTVAudio(tvAudio === 'speaker' ? 'hdmi' : 'speaker');
+    });
+    $('btn-quick-standby').addEventListener('click', function () {
+      api('POST', 'api/channels/clear').then(function () { toast('Showing the standby image'); return refresh(); }).catch(fail);
+    });
+    $('now-card').addEventListener('click', function () { selectTab('guide'); });
+
     $('btn-refresh-app').addEventListener('click', function () {
-      toast('Reloading\u2026');
+      toast('Reloading…');
       refreshApp();
     });
 
-    $('btn-refresh-guide').addEventListener('click', function () { loadGuide(true); });
+    $('btn-refresh-guide').addEventListener('click', function () { loadGuide(true).then(scrollGuideToNow); });
 
     // Delegated, and bound once here rather than inside renderGuide: that
     // function re-runs on every channel chip, so binding there would stack a
@@ -1021,10 +1316,29 @@
     $('guide-list').addEventListener('click', function (e) {
       var row = e.target.closest ? e.target.closest('.guide-row') : null;
       if (!row || !guideChannel) return;
+      var mode = screenInfo().mode || 'tv';
+      if (mode !== 'tv' && mode !== 'guide') {
+        toast('Turn the MODE knob to TV to change channels.');
+        return;
+      }
       var number = guideChannel;
       api('POST', 'api/channels/select', { number: number })
         .then(function () { toast('Channel ' + number); return refresh(); })
+        .then(renderGuide)
         .catch(fail);
+    });
+
+    $('watch-seg').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('.seg-btn') : null;
+      if (!b) return;
+      watchView = b.dataset.view;
+      renderWatch();
+    });
+    ['watch-audio', 'set-tv-audio'].forEach(function (id) {
+      $(id).addEventListener('click', function (e) {
+        var b = e.target.closest ? e.target.closest('.seg-btn') : null;
+        if (b) chooseTVAudio(b.dataset.audio);
+      });
     });
 
     $('btn-add').addEventListener('click', function () { openEditor(null); });
@@ -1039,14 +1353,16 @@
     $('editor').addEventListener('click', function (e) {
       if (e.target === $('editor')) closeEditor();
     });
-    $('ed-snooze').addEventListener('input', function () {
-      $('ed-snooze-value').textContent = this.value;
-    });
-    $('ed-autostop').addEventListener('input', function () {
-      $('ed-autostop-value').textContent = this.value;
-    });
+    $('ed-preview').addEventListener('click', function () { previewSound($('ed-sound').value); });
+    $('ed-snooze-dec').addEventListener('click', function () { edSnooze = Math.max(0, edSnooze - 1); renderSteppers(); });
+    $('ed-snooze-inc').addEventListener('click', function () { edSnooze = Math.min(SNOOZE_MAX, edSnooze + 1); renderSteppers(); });
+    $('ed-autostop-dec').addEventListener('click', function () { stepAutoStop(-1); });
+    $('ed-autostop-inc').addEventListener('click', function () { stepAutoStop(1); });
 
     $('btn-dismiss').addEventListener('click', function () {
+      api('POST', 'api/alarm/dismiss').then(refresh).catch(fail);
+    });
+    $('btn-dismiss-snoozed').addEventListener('click', function () {
       api('POST', 'api/alarm/dismiss').then(refresh).catch(fail);
     });
     $('btn-snooze').addEventListener('click', function () {
@@ -1055,17 +1371,20 @@
 
     $('btn-refresh-channels').addEventListener('click', function () {
       api('POST', 'api/channels/refresh')
-        .then(function () { toast('Refreshing channels…'); setTimeout(refresh, 1500); })
+        .then(function () {
+          toast('Refreshing channels…');
+          setTimeout(function () { refresh(); loadGuide(false, true); }, 1500);
+        })
         .catch(fail);
     });
     $('btn-clear-channel').addEventListener('click', function () {
-      api('POST', 'api/channels/clear').then(refresh).catch(fail);
+      api('POST', 'api/channels/clear').then(function () { toast('Showing the standby image'); return refresh(); }).catch(fail);
     });
 
-    // Every control saves itself. Matching the alarm list's switches, which
-    // have always worked this way: act on change, say nothing on success, and
-    // snap back with an explanation if the device refuses.
-    ['set-clock24', 'set-display-on', 'set-sound', 'set-tv-audio', 'set-remote'].forEach(function (id) {
+    // Every control saves itself: act on change, say nothing on success, and
+    // snap back with an explanation if the device refuses. The TV sound
+    // control is a pair of buttons and saves through chooseTVAudio instead.
+    ['set-clock24', 'set-display-on', 'set-sound', 'set-remote'].forEach(function (id) {
       $(id).addEventListener('change', function () { saveSettings(false); });
     });
     // The timezone fires on commit -- blur or Enter -- not on every keystroke.
@@ -1075,7 +1394,7 @@
     });
 
     $('btn-update-firmware').addEventListener('click', function () {
-      if (!confirm('Update the controller firmware? The display and knobs will stop for about fifteen seconds while it installs. Do not unplug the Timeblaster until it finishes.')) return;
+      if (!confirm('Update the clock firmware? The display and knobs will stop for about fifteen seconds while it installs. Do not unplug the Timeblaster until it finishes.')) return;
       var btn = $('btn-update-firmware');
       btn.disabled = true;
       api('POST', 'api/firmware/update')
@@ -1084,7 +1403,7 @@
     });
 
     $('btn-wifi-setup').addEventListener('click', function () {
-      if (!confirm('Start Wi-Fi setup mode? The Timeblaster will leave your network and this page will stop responding.')) return;
+      if (!confirm('Start Wi-Fi setup mode? The Timeblaster will leave your network and this app will stop responding.')) return;
       api('POST', 'api/wifi/setup')
         .then(function () { toast('Setup mode starting. Join the TIMEBLASTER-SETUP network.'); })
         .catch(fail);
@@ -1103,6 +1422,7 @@
     document.addEventListener('visibilitychange', function () {
       if (!document.hidden) {
         refresh(); loadAlarms();
+        if (guideIsStale()) loadGuide(false, currentTab !== 'guide');
         // Coming back from the background is the moment a stale socket is most
         // likely, and the most likely moment for the user to be somewhere else.
         if (!ws || ws.readyState !== 1) retryNow();
@@ -1326,10 +1646,14 @@
   function startApp() {
     wire();
     refuseZoomGestures();
-    selectTab('alarms');
+    selectTab('home');
     refresh().then(loadSounds).then(loadSettings).then(loadAlarms);
     connect();
     clockTimer = setInterval(renderClock, 1000);
+    // "On now" ages; keep it fresh while the app is open.
+    setInterval(function () {
+      if (!document.hidden && guideIsStale()) loadGuide(false, currentTab !== 'guide');
+    }, 60000);
 
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('sw.js').catch(function () { /* offline support is optional */ });

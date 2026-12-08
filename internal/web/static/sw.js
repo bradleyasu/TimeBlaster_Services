@@ -6,7 +6,7 @@
  * about their alarm clock.
  */
 // Bumped when the shell list changes, so activate() can drop the old cache.
-var CACHE = 'timeblaster-v2';
+var CACHE = 'timeblaster-v3';
 // addAll is all or nothing: one missing entry rejects the whole install and the
 // worker never activates, so every path here must exist.
 var SHELL = [

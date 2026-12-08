@@ -326,8 +326,8 @@ Most builds need no calibration. If a knob cannot reach one extreme:
 ### From the companion app
 
 The Timeblaster ships with its own firmware image and can flash the Nano itself
-over USB. When that image is newer than what the Nano reports, **System →
-Controller firmware → UPDATE FIRMWARE** is enabled; otherwise it is greyed out.
+over USB. When that image is newer than what the Nano reports, **Settings →
+Clock firmware → Update firmware** is enabled; otherwise it is greyed out.
 It never updates on its own -- only the button starts one. The update is
 refused while an alarm is ringing.
 

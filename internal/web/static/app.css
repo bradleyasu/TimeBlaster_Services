@@ -1,20 +1,33 @@
 /* Timeblaster companion app.
-   The look is deliberately late-1990s consumer electronics: phosphor green on
-   near-black, monospaced, chunky controls sized for a thumb on a phone. */
+   A phone app first: a bottom tab bar, cards, and the Timeblaster's own purple
+   and slime green -- the green kept for what matters (the current selection,
+   primary actions, "now"), so it still means something when it appears.
+   System fonts only: the app is served from the Timeblaster on the home network
+   and must not depend on reaching a font server. */
 
 :root {
-  --bg: #07090a;
-  --panel: #101512;
-  --panel-2: #161d18;
-  --edge: #223026;
-  --green: #33ff33;
-  --green-dim: #1faa1f;
-  --amber: #ffb300;
-  --red: #ff4444;
-  --text: #cdebcd;
-  --muted: #6e8a72;
-  --radius: 12px;
-  --gap: 14px;
+  --bg: #140a24;
+  --surface: #1f1236;
+  --surface-2: #2a1a47;
+  --line: #3a2860;
+  --line-soft: #2a1a47;
+  --nav: #1a0f2e;
+  --text: #f3eeff;
+  --soft: #c9bee6;
+  --muted: #a99bc9;
+  --faint: #6f6290;
+  --accent: #97d700;
+  --accent-hi: #b6f03a;
+  --accent-ink: #14200a;
+  --accent-soft: rgba(151, 215, 0, .16);
+  --danger: #ff7a9a;
+  --danger-line: #5b2240;
+  --warn: #ffc24b;
+  --radius: 20px;
+  --radius-s: 14px;
+  --nav-h: 64px;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Inter, Roboto, system-ui, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Inter, Roboto, system-ui, sans-serif;
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -29,7 +42,6 @@
 [hidden] { display: none !important; }
 
 html, body {
-  height: 100%;
   /* Zoom is what makes a web app feel like a web page. Three things are needed
      because no single one covers every browser:
 
@@ -41,313 +53,518 @@ html, body {
        leaving scrolling untouched. (touch-action: manipulation would NOT do:
        it kills double-tap zoom but still permits pinch.)
      - app.js refuses the iOS-only pinch gesture events, which older iOS
-       fires even when touch-action is set.
-
-     Full-screen from the home screen suppresses zoom anyway; this is for the
-     browser tab, where most of the use actually happens. */
+       fires even when touch-action is set. */
   touch-action: pan-x pan-y;
   /* The long-press selection callout is the other unmistakable web-page tell.
-     Inputs and textareas opt back in below, because typing an alarm label
-     without being able to select text would be miserable. */
+     Inputs opt back in below. */
   -webkit-user-select: none;
   user-select: none;
-  /* Stops iOS inflating body text when the phone is turned to landscape, which
-     is another unmistakable "this is a web page" tell. */
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
 
 body {
   margin: 0;
+  min-height: 100%;
   background: var(--bg);
   color: var(--text);
-  font: 15px/1.45 ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
-  padding-bottom: env(safe-area-inset-bottom);
+  font: 15px/1.45 var(--font);
   overscroll-behavior-y: contain;
 }
 
-main { max-width: 640px; margin: 0 auto; padding: 0 14px 40px; }
-
-/* Top bar ---------------------------------------------------------------- */
-
-.topbar {
-  position: sticky; top: 0; z-index: 20;
-  display: flex; align-items: center; justify-content: space-between;
-  padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
-  background: rgba(7, 9, 10, .94);
-  border-bottom: 1px solid var(--edge);
-  backdrop-filter: blur(8px);
+main {
+  max-width: 560px;
+  margin: 0 auto;
+  /* Clear of the notch at the top and of the tab bar at the bottom. */
+  padding: env(safe-area-inset-top) 20px calc(var(--nav-h) + 28px + env(safe-area-inset-bottom));
 }
-.brand { color: var(--green); letter-spacing: .22em; font-weight: 700; font-size: 14px; }
-.conn { font-size: 12px; color: var(--red); transition: color .3s; }
-.conn.up { color: var(--green); }
 
-/* Clock ------------------------------------------------------------------ */
+svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+svg .fill { fill: currentColor; stroke: none; }
 
-.clock-panel { text-align: center; padding: 26px 0 18px; }
-.clock {
-  font-size: clamp(52px, 17vw, 84px);
-  line-height: 1; font-weight: 700; letter-spacing: .04em;
-  color: var(--green);
-  text-shadow: 0 0 18px rgba(51, 255, 51, .28);
-  font-variant-numeric: tabular-nums;
+/* Shared text ------------------------------------------------------------- */
+
+.eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .14em; color: var(--muted); text-transform: uppercase; }
+.eyebrow.accent { color: var(--accent); }
+.small { font-size: 13px; }
+.muted { color: var(--muted); }
+.strong { font-weight: 600; }
+.accent { color: var(--accent); }
+.nowrap { white-space: nowrap; }
+.center { text-align: center; }
+.grow { flex: 1; min-width: 0; }
+.spread { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+
+.hint { color: var(--muted); font-size: 13px; line-height: 1.45; margin: 8px 4px 0; }
+
+.section-title {
+  margin: 22px 4px 8px;
+  font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--muted);
 }
-.clock-sub { color: var(--muted); font-size: 12px; letter-spacing: .14em; margin-top: 6px; }
-.clock-next { color: var(--green-dim); font-size: 13px; margin-top: 12px; }
 
-/* Ringing banner --------------------------------------------------------- */
+/* Views ------------------------------------------------------------------- */
 
-.ringing {
-  margin: 14px 0 0;
-  padding: 18px 16px;
-  border: 2px solid var(--red);
-  border-radius: var(--radius);
-  background: #1d0c0c;
-  text-align: center;
-  animation: pulse 1.1s ease-in-out infinite;
+.view { display: block; padding-top: 18px; }
+.view-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin-bottom: 16px;
 }
-@keyframes pulse { 50% { border-color: #ff9090; } }
-@media (prefers-reduced-motion: reduce) { .ringing { animation: none; } }
-.ringing-label { color: var(--red); font-size: 20px; font-weight: 700; letter-spacing: .16em; margin-bottom: 14px; }
-.ringing-buttons { display: flex; gap: 10px; }
-.ringing-buttons .btn { flex: 1; }
-
-/* Tabs ------------------------------------------------------------------- */
-
-.tabs { display: flex; gap: 6px; margin: 4px 0 18px; }
-.tab {
-  flex: 1; padding: 11px 4px;
-  background: var(--panel); color: var(--muted);
-  border: 1px solid var(--edge); border-radius: 9px;
-  font: inherit; font-size: 11px; letter-spacing: .12em;
-  cursor: pointer;
+.view-title {
+  margin: 0;
+  font: 700 30px/1.1 var(--font-display); letter-spacing: -.02em;
 }
-.tab.active { color: var(--green); border-color: var(--green-dim); background: var(--panel-2); }
 
-/* Panels and lists ------------------------------------------------------- */
-
-.panel h2 {
-  font-size: 12px; letter-spacing: .18em; color: var(--muted);
-  margin: 26px 0 10px; font-weight: 400;
-}
-.row-head { display: flex; align-items: center; justify-content: space-between; }
-.row-head h2 { margin-top: 4px; }
-
-.list { display: flex; flex-direction: column; gap: 10px; }
+/* Cards ------------------------------------------------------------------- */
 
 .card {
-  display: flex; align-items: center; gap: 14px;
-  padding: 14px;
-  background: var(--panel); border: 1px solid var(--edge); border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
 }
-.card.selected { border-color: var(--green); background: var(--panel-2); }
-.card-main { flex: 1; min-width: 0; cursor: pointer; }
-.card-time { font-size: 26px; font-weight: 700; color: var(--green); font-variant-numeric: tabular-nums; }
-.card.off .card-time { color: var(--muted); text-shadow: none; }
-.card-sub { font-size: 12px; color: var(--muted); margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.card-title { font-size: 16px; color: var(--text); }
+.list { display: flex; flex-direction: column; gap: 10px; }
+.divider { height: 1px; background: var(--line); margin: 14px 0; }
 
-.empty { color: var(--muted); text-align: center; padding: 30px 10px; font-size: 13px; }
+.empty {
+  color: var(--muted); text-align: center; font-size: 14px; line-height: 1.5;
+  padding: 26px 16px;
+  border: 1px dashed var(--line); border-radius: var(--radius);
+}
 
-/* Switch ----------------------------------------------------------------- */
+.progress { height: 4px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.progress.thick { height: 6px; margin: 8px 0 6px; }
+.progress-fill { height: 100%; width: 0; border-radius: 999px; background: var(--accent); transition: width .4s; }
 
-/* Used both as a div in the alarm list and as a span inside a settings label,
-   so the display is stated rather than inherited from whatever contains it. */
-.switch { display: block; position: relative; width: 50px; height: 28px; flex: none; }
-.switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.badge {
+  display: inline-block; padding: 4px 10px; border-radius: 999px;
+  font-size: 12px; font-weight: 700;
+}
+.badge.accent { background: var(--accent); color: var(--accent-ink); }
+.badge.dark { background: rgba(20, 10, 36, .72); color: var(--text); font-weight: 600; }
+
+.tile-icon {
+  width: 40px; height: 40px; border-radius: 12px; flex: none;
+  background: var(--surface-2); color: var(--accent);
+  display: flex; align-items: center; justify-content: center;
+}
+
+/* Home -------------------------------------------------------------------- */
+
+.home-date { font: 700 22px/1.2 var(--font-display); letter-spacing: -.01em; margin-top: 2px; }
+
+.conn {
+  display: inline-flex; align-items: center; gap: 6px; flex: none;
+  padding: 6px 10px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--line);
+  font-size: 12px; color: var(--soft);
+}
+.conn .dot { width: 8px; height: 8px; border-radius: 999px; background: var(--danger); transition: background .3s; }
+.conn.up .dot { background: var(--accent); }
+
+.clock-card { padding: 22px; }
+.clock {
+  font: 600 64px/1 var(--font-display); letter-spacing: -.03em;
+  font-variant-numeric: tabular-nums;
+}
+.clock .suffix, .alarm-time .suffix, .ringing-time .suffix {
+  font-size: .32em; font-weight: 600; color: var(--muted); letter-spacing: 0; margin-left: 6px;
+}
+.next { display: flex; align-items: center; gap: 12px; }
+.next-text { flex: 1; min-width: 0; }
+.next-when { font-size: 16px; font-weight: 600; }
+
+.now-card { padding: 0; overflow: hidden; }
+.now-art {
+  position: relative; height: 128px; padding: 14px;
+  background: linear-gradient(160deg, #35205a, var(--surface-2) 60%);
+  display: flex; align-items: flex-end;
+}
+.now-art .badge { position: absolute; top: 14px; }
+.now-art .badge.accent { left: 14px; }
+.now-art .badge.dark { right: 14px; }
+.now-channel { font-size: 14px; font-weight: 600; color: var(--soft); }
+.now-body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 10px; }
+.now-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.now-title { font-size: 17px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+
+.quick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.quick-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 14px 8px; min-height: 76px;
+  background: var(--surface); color: var(--text);
+  border: 1px solid var(--line); border-radius: 16px;
+  font: 600 13px/1.2 var(--font); cursor: pointer;
+}
+.quick-btn svg { color: var(--accent); }
+.quick-btn:active { background: var(--surface-2); }
+.quick-btn[disabled] { opacity: .4; cursor: not-allowed; }
+
+/* Alarms ------------------------------------------------------------------ */
+
+.fab {
+  width: 44px; height: 44px; border-radius: 999px; border: none; flex: none;
+  background: var(--accent); color: var(--accent-ink);
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.fab svg { stroke-width: 2.5; }
+
+.volume-card { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+
+.alarm { display: flex; flex-direction: column; gap: 10px; cursor: pointer; }
+.alarm-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.alarm-time { font: 600 40px/1 var(--font-display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.alarm-meta { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 14px; }
+.alarm-meta .muted { text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alarm-days { display: flex; gap: 6px; }
+.alarm-day {
+  width: 34px; height: 28px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 600;
+  background: var(--surface-2); color: var(--faint);
+}
+.alarm-day.on { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.alarm.off { background: #170c29; border-color: var(--line-soft); }
+.alarm.off .alarm-time, .alarm.off .alarm-meta { color: var(--faint); }
+.alarm.off .alarm-day.on { background: var(--surface-2); color: var(--muted); }
+
+/* Switch ------------------------------------------------------------------ */
+
+/* Used in the alarm list and in settings rows, so the display is stated rather
+   than inherited from whatever contains it. */
+.switch { display: block; position: relative; width: 52px; height: 32px; flex: none; }
+.switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; z-index: 1; }
 .switch span {
   position: absolute; inset: 0; border-radius: 999px;
-  background: #2a3a2e; border: 1px solid var(--edge); transition: background .18s;
+  background: var(--line); transition: background .18s;
   pointer-events: none;
 }
 .switch span::after {
   content: ""; position: absolute; top: 3px; left: 3px;
-  width: 20px; height: 20px; border-radius: 50%;
+  width: 26px; height: 26px; border-radius: 50%;
   background: var(--muted); transition: transform .18s, background .18s;
 }
-.switch input:checked + span { background: #143a17; border-color: var(--green-dim); }
-.switch input:checked + span::after { transform: translateX(22px); background: var(--green); }
+.switch input:checked + span { background: var(--accent); }
+.switch input:checked + span::after { transform: translateX(20px); background: var(--accent-ink); }
 
-/* Buttons ---------------------------------------------------------------- */
+/* Buttons ----------------------------------------------------------------- */
 
 .btn {
-  padding: 13px 18px;
-  background: var(--green); color: #051405;
-  border: none; border-radius: 10px;
-  font: inherit; font-weight: 700; letter-spacing: .1em;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 46px; padding: 12px 18px;
+  background: var(--surface); color: var(--soft);
+  border: 1px solid var(--line); border-radius: var(--radius-s);
+  font: 600 15px/1.2 var(--font);
   cursor: pointer;
 }
 .btn:active { transform: translateY(1px); }
-.btn[disabled] { opacity: .45; cursor: not-allowed; }
-.btn.wide { width: 100%; margin-top: 16px; }
-.btn.small { padding: 8px 12px; font-size: 11px; }
-.btn.ghost { background: transparent; color: var(--green); border: 1px solid var(--green-dim); }
-.btn.danger { background: var(--red); color: #1a0505; }
+.btn[disabled] { opacity: .4; cursor: not-allowed; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+.btn.danger { background: transparent; color: var(--danger); border-color: var(--danger-line); }
+.btn.wide { width: 100%; margin-top: 12px; }
+.btn.small { min-height: 34px; padding: 7px 12px; font-size: 13px; border-radius: 10px; }
+.btn.big { min-height: 64px; border-radius: 20px; font-size: 18px; font-weight: 700; }
 
-/* Fields ----------------------------------------------------------------- */
-
-.field { display: block; margin-bottom: 16px; }
-.field > span { display: block; font-size: 12px; color: var(--muted); letter-spacing: .08em; margin-bottom: 7px; }
-.field > span b { color: var(--green); font-weight: 700; }
-.field input[type=text], .field input[type=number], .field select {
-  width: 100%; padding: 12px;
-  background: #0b110c; color: var(--text);
-  border: 1px solid var(--edge); border-radius: 9px;
-  font: inherit;
+.icon-btn {
+  width: 44px; height: 44px; border-radius: 999px; flex: none;
+  background: var(--surface); color: var(--soft); border: 1px solid var(--line);
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
 }
-.field input[type=range] { width: 100%; accent-color: var(--green); }
-.field.toggle { display: flex; align-items: center; justify-content: space-between; }
-.field.toggle > span { margin: 0; }
+.icon-btn:active { background: var(--surface-2); }
 
-.hint { color: var(--muted); font-size: 12px; margin: 8px 0 16px; }
+.round-btn {
+  width: 32px; height: 32px; border-radius: 999px; flex: none;
+  background: var(--line); color: var(--text); border: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  font: 600 18px/1 var(--font); cursor: pointer;
+}
+.round-btn.accent { background: var(--accent-soft); color: var(--accent); }
 
-.volume { font-size: 40px; color: var(--green); font-weight: 700; font-variant-numeric: tabular-nums; }
+.link-btn {
+  background: none; border: none; padding: 8px 0; cursor: pointer;
+  font: 500 16px/1 var(--font); color: var(--muted);
+}
+.link-btn.accent { color: var(--accent); font-weight: 700; }
 
-/* Editor sheet ----------------------------------------------------------- */
+/* Segmented controls -------------------------------------------------------- */
+
+.segmented {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px;
+  padding: 4px; border-radius: var(--radius-s);
+  background: var(--surface); border: 1px solid var(--line);
+}
+.seg-btn {
+  min-height: 38px; border: none; border-radius: 10px;
+  background: transparent; color: var(--muted);
+  font: 600 14px/1 var(--font); cursor: pointer;
+}
+.seg-btn.on { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.segmented.compact { padding: 3px; border-radius: 10px; background: var(--surface-2); border: none; width: 160px; }
+.segmented.compact .seg-btn { min-height: 30px; border-radius: 8px; font-size: 13px; }
+
+/* Watch ------------------------------------------------------------------- */
+
+.mode-line { margin: 12px 4px 0; font-size: 13px; color: var(--muted); }
+.mode-line b { color: var(--text); }
+#tab-watch .hint { margin-bottom: 12px; }
+
+.channel {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 14px; border-radius: 16px;
+  background: var(--surface); border: 1px solid var(--line);
+}
+.channel.tappable { cursor: pointer; }
+.channel.tappable:active { background: var(--surface-2); }
+.channel.selected { background: var(--surface-2); border: 1.5px solid var(--accent); }
+.channel-num {
+  width: 44px; height: 44px; border-radius: 12px; flex: none;
+  background: var(--surface-2);
+  display: flex; align-items: center; justify-content: center;
+  font: 700 18px/1 var(--font-display);
+}
+.channel.selected .channel-num { background: var(--accent); color: var(--accent-ink); }
+.channel-text { flex: 1; min-width: 0; }
+.channel-name { font-size: 15px; font-weight: 600; }
+.channel-sub { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.channel.selected .channel-sub { color: var(--soft); }
+.on-pill {
+  flex: none; padding: 4px 8px; border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent);
+  font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+}
+
+.row-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding: 12px 14px; }
+
+/* Grouped rows (settings, editor) --------------------------------------------- */
+
+.group {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+  overflow: hidden;
+}
+.row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 50px; padding: 9px 14px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 15px;
+}
+.group > .row:last-child, .group > div:last-child > .row:last-child { border-bottom: none; }
+.row > span:first-child { flex: none; }
+.row-sub { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.row-end { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.row .value { color: var(--muted); text-align: right; min-width: 0; overflow-wrap: anywhere; }
+.row .value.ok { color: var(--accent); }
+.row .value.degraded { color: var(--warn); font-weight: 600; }
+.row .value.down { color: var(--danger); font-weight: 600; }
+.row .value.unknown { color: var(--faint); }
+
+.row input[type=text], .row select {
+  min-width: 0; max-width: 62%;
+  padding: 6px 0; text-align: right;
+  background: transparent; color: var(--muted);
+  border: none; outline: none;
+  font: 15px var(--font);
+  -webkit-appearance: none; appearance: none;
+}
+.row select { cursor: pointer; text-align-last: right; }
+.row select option { color: #111; }
+.row input[type=text]:focus { color: var(--text); }
+.row input::placeholder { color: var(--faint); }
+
+/* Editor sheet -------------------------------------------------------------- */
 
 .sheet {
   position: fixed; inset: 0; z-index: 50;
-  background: rgba(0, 0, 0, .78);
+  background: rgba(8, 4, 15, .72);
   display: flex; align-items: flex-end; justify-content: center;
   overflow-y: auto;
 }
 .sheet-inner {
-  width: 100%; max-width: 640px;
-  background: var(--panel);
-  border-top: 1px solid var(--edge);
-  border-radius: 18px 18px 0 0;
-  padding: 22px 18px calc(28px + env(safe-area-inset-bottom));
+  width: 100%; max-width: 560px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  border-radius: 28px 28px 0 0;
+  padding: 10px 20px calc(24px + env(safe-area-inset-bottom));
 }
-.sheet-inner h2 { margin: 0 0 18px; font-size: 13px; letter-spacing: .18em; color: var(--muted); font-weight: 400; }
+.sheet-grip { width: 40px; height: 5px; border-radius: 999px; background: var(--line); margin: 0 auto 6px; }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; }
+.sheet-head h2 { margin: 0; font-size: 17px; font-weight: 700; }
+.sheet .group { background: var(--surface-2); border-color: var(--surface-2); margin-top: 16px; }
+.sheet .row { border-bottom-color: var(--line); }
 
-.time-row { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 22px; }
+.time-row { display: flex; justify-content: center; margin: 18px 0 6px; }
 .time-row input {
   /* Sized to the content rather than fixed: the control renders as "7:00 AM" in
      one locale and "07:00" in another, and a fixed width would crop one or
      leave the other adrift in its box. */
-  min-width: 8ch; padding: 12px 16px; text-align: center;
-  font: inherit; font-size: 38px; font-weight: 700;
-  color: var(--green); background: #0b110c;
-  border: 1px solid var(--edge); border-radius: 10px;
+  min-width: 8ch; padding: 8px 18px; text-align: center;
+  font: 600 54px/1.1 var(--font-display); letter-spacing: -.02em;
   font-variant-numeric: tabular-nums;
+  color: var(--text); background: var(--surface-2);
+  border: 1px solid var(--line); border-radius: 18px;
+  -webkit-appearance: none; appearance: none;
 }
 /* Safari gives a time input an inner spin button and its own min-height, both
    of which fight the sizing above. */
 .time-row input::-webkit-date-and-time-value { text-align: center; margin: 0; }
 .time-row input::-webkit-calendar-picker-indicator { display: none; }
-
-.days { display: flex; gap: 6px; }
-.day {
-  flex: 1; padding: 11px 0;
-  background: #0b110c; color: var(--muted);
-  border: 1px solid var(--edge); border-radius: 8px;
-  font: inherit; font-size: 11px; cursor: pointer;
-}
-.day.on { background: #143a17; color: var(--green); border-color: var(--green-dim); }
-
 /* A rejected field. Cleared the moment it is edited, so it marks "this is why
    nothing saved" rather than becoming permanent decoration. */
-.time-row input.invalid { border-color: var(--red); color: var(--red); }
+.time-row input.invalid { border-color: var(--danger); color: var(--danger); }
 
-.sheet-buttons { display: flex; gap: 10px; margin-top: 22px; }
-.sheet-buttons .btn { flex: 1; }
-
-/* Health and key/value --------------------------------------------------- */
-
-.health { display: flex; flex-direction: column; gap: 8px; }
-.health-row, .kv-row {
-  display: flex; justify-content: space-between; gap: 12px;
-  padding: 11px 13px;
-  background: var(--panel); border: 1px solid var(--edge); border-radius: 9px;
-  font-size: 13px;
+.days { display: flex; justify-content: space-between; gap: 6px; }
+.day {
+  width: 42px; height: 42px; border-radius: 999px; border: none;
+  background: var(--surface-2); color: var(--muted);
+  font: 600 14px/1 var(--font); cursor: pointer;
 }
-.health-row .name, .kv-row .name { color: var(--muted); }
-.health-row .value { font-weight: 700; }
-.health-row .value.ok { color: var(--green); }
-.health-row .value.degraded { color: var(--amber); }
-.health-row .value.down { color: var(--red); }
-.health-row .value.unknown { color: var(--muted); }
-.kv-row .value { color: var(--text); text-align: right; word-break: break-all; }
-/* Same amber the health rows use for "degraded": a page running older code
-   than the daemon is the app's own version of that. */
-.kv-row .value.degraded { color: var(--amber); font-weight: 700; }
+.day.on { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
 
-/* Toast ------------------------------------------------------------------ */
+.stepper { display: flex; align-items: center; gap: 10px; }
+.stepper b { min-width: 52px; text-align: center; font-weight: 600; }
+
+.sheet #ed-delete { margin-top: 18px; }
+
+/* Ringing ------------------------------------------------------------------- */
+
+.ringing {
+  position: fixed; inset: 0; z-index: 60;
+  background: var(--bg);
+  display: flex; flex-direction: column; align-items: center; gap: 16px;
+  padding: calc(72px + env(safe-area-inset-top)) 24px calc(32px + env(safe-area-inset-bottom));
+  text-align: center;
+}
+.ringing-ring {
+  width: 132px; height: 132px; border-radius: 999px;
+  border: 2px solid rgba(151, 215, 0, .25);
+  display: flex; align-items: center; justify-content: center;
+  animation: ring-pulse 1.2s ease-in-out infinite;
+}
+@keyframes ring-pulse { 50% { border-color: rgba(151, 215, 0, .7); transform: scale(1.04); } }
+@media (prefers-reduced-motion: reduce) { .ringing-ring { animation: none; } }
+.ringing-icon {
+  width: 100px; height: 100px; border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent);
+  display: flex; align-items: center; justify-content: center;
+}
+.ringing-time { font: 600 88px/1 var(--font-display); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.ringing-label { margin: 0; font-size: 22px; font-weight: 600; overflow-wrap: anywhere; }
+.ringing-sub { font-size: 14px; color: var(--muted); }
+.ringing-buttons { margin-top: auto; width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 12px; }
+
+.snoozed {
+  position: sticky; top: env(safe-area-inset-top); z-index: 30;
+  display: flex; align-items: center; gap: 10px;
+  margin-top: 12px; padding: 10px 10px 10px 14px;
+  background: var(--surface-2); border: 1px solid var(--accent); border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .35);
+}
+.snoozed .icon { color: var(--accent); }
+.snoozed-label { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; }
+
+/* Tab bar ------------------------------------------------------------------- */
+
+.tabs {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+  padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  background: rgba(26, 15, 46, .94);
+  border-top: 1px solid var(--line);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.tab {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 2px 0; background: none; border: none; cursor: pointer;
+  color: var(--muted); font: 500 11px/1.2 var(--font);
+}
+.tab-icon { display: flex; padding: 4px 16px; border-radius: 999px; transition: background .15s; }
+.tab.active { color: var(--accent); font-weight: 600; }
+.tab.active .tab-icon { background: var(--accent-soft); }
+
+/* Toast ------------------------------------------------------------------- */
 
 .toast {
-  position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom));
+  position: fixed; left: 50%; bottom: calc(var(--nav-h) + 20px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
   max-width: min(92vw, 420px);
-  padding: 13px 18px;
-  background: var(--panel-2); color: var(--text);
-  border: 1px solid var(--green-dim); border-radius: 10px;
-  font-size: 13px; z-index: 100;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, .6);
+  padding: 12px 16px;
+  background: var(--surface-2); color: var(--text);
+  border: 1px solid var(--line); border-radius: 14px;
+  font-size: 14px; z-index: 100;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .5);
 }
-.toast.error { border-color: var(--red); color: #ffd4d4; }
+.toast.error { border-color: var(--danger); color: #ffd6e0; }
 
-/* TV guide ----------------------------------------------------------------- */
+/* TV guide ------------------------------------------------------------------ */
 
 /* A channel picker rather than a grid. The channels have wildly different
    programme densities -- a music-video channel runs a four-minute median
    against half an hour for a painting channel -- so a time-column grid renders
    most of one channel as unreadable, untappable slivers. */
-/* Top margin as well as bottom: .row-head is a flex container, so the heading's
-   own bottom margin sits inside it and leaves nothing below. On the TV tab the
-   next element is a .hint, which brings its own spacing; here the chips follow
-   the REFRESH button directly and were touching it. */
-.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 12px; }
+.chips {
+  display: flex; gap: 8px; overflow-x: auto;
+  margin: 0 -20px 6px; padding: 0 20px 6px;
+  scrollbar-width: none;
+}
+.chips::-webkit-scrollbar { display: none; }
 .chip {
-  padding: 9px 14px;
-  background: var(--panel); color: var(--muted);
-  border: 1px solid var(--edge); border-radius: 999px;
-  font: inherit; font-size: 13px; letter-spacing: .06em;
+  flex: none; padding: 9px 14px;
+  background: var(--surface); color: var(--soft);
+  border: 1px solid var(--line); border-radius: 999px;
+  font: 600 13px/1 var(--font);
   cursor: pointer; white-space: nowrap;
 }
-.chip.active { background: var(--green); color: #051405; border-color: var(--green); font-weight: 700; }
+.chip.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
 
-.guide { display: flex; flex-direction: column; gap: 6px; }
+.guide { display: flex; flex-direction: column; }
 .guide-day {
-  position: sticky; top: 0; z-index: 1;
-  margin: 12px 0 4px;
-  padding: 6px 2px;
+  position: sticky; top: env(safe-area-inset-top); z-index: 1;
+  margin: 14px 0 2px; padding: 8px 4px;
   background: var(--bg);
-  color: var(--muted); font-size: 12px; letter-spacing: .18em;
-  border-bottom: 1px solid var(--edge);
+  color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase;
 }
 .guide-day:first-child { margin-top: 0; }
 .guide-row {
-  display: flex; gap: 12px; align-items: baseline;
-  padding: 10px 12px;
-  background: var(--panel); border: 1px solid var(--edge); border-radius: 9px;
+  display: flex; gap: 12px; align-items: flex-start;
+  padding: 12px 0; border-top: 1px solid var(--line-soft);
   cursor: pointer;
 }
-.guide-row:active { background: var(--panel-2); }
-.guide-row.now { border-color: var(--green); background: var(--panel-2); }
+.guide-day + .guide-row { border-top: none; }
 .guide-time {
-  flex: 0 0 auto; min-width: 5.6em;
-  color: var(--green-dim); font-variant-numeric: tabular-nums; font-size: 13px;
+  flex: none; width: 64px; text-align: right;
+  color: var(--muted); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
+  padding-top: 2px;
 }
-.guide-row.now .guide-time { color: var(--green); font-weight: 700; }
-.guide-body { min-width: 0; }
-.guide-title { color: var(--text); overflow-wrap: anywhere; }
-.guide-sub { color: var(--muted); font-size: 12px; margin-top: 2px; overflow-wrap: anywhere; }
+.guide-body { flex: 1; min-width: 0; }
+.guide-title { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.guide-sub { color: var(--soft); font-size: 13px; margin-top: 2px; overflow-wrap: anywhere; }
 .guide-desc {
-  color: var(--text); opacity: .8; font-size: 12px; line-height: 1.4; margin-top: 4px;
+  color: var(--muted); font-size: 13px; line-height: 1.45; margin-top: 3px;
   overflow-wrap: anywhere;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
   overflow: hidden;
 }
-.guide-row.now .guide-desc { display: block; -webkit-line-clamp: none; line-clamp: none; }
-.guide-badge {
-  display: inline-block; margin-left: 8px; padding: 1px 7px;
-  background: var(--green); color: #051405;
-  border-radius: 999px; font-size: 10px; font-weight: 700; letter-spacing: .1em;
-  vertical-align: 1px;
+.guide-row.now { border-top: none; padding: 4px 0 12px; }
+.guide-row.now .guide-time { color: var(--accent); padding-top: 16px; }
+.guide-row.now .guide-body {
+  background: var(--surface-2); border: 1.5px solid var(--accent); border-radius: 18px;
+  padding: 14px;
 }
+.guide-row.now .guide-title { font-size: 17px; font-weight: 700; }
+.guide-row.now .guide-desc { display: block; -webkit-line-clamp: none; line-clamp: none; color: var(--soft); }
+.guide-badge { display: block; margin-top: 2px; font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--accent); }
+.guide-now-extra { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.guide-left { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
+.guide-left .progress { flex: 1; }
+.guide-tune {
+  align-self: flex-start; padding: 8px 14px; border-radius: 10px; border: none;
+  background: var(--accent); color: var(--accent-ink);
+  font: 700 13px/1 var(--font); cursor: pointer;
+}
+.guide-tune.watching { background: var(--accent-soft); color: var(--accent); cursor: default; }
 
 /* Text the user actually types stays selectable. */
-input, textarea, [contenteditable] {
+input, textarea, select, [contenteditable] {
   -webkit-user-select: text;
   user-select: text;
 }
@@ -356,76 +573,52 @@ input, textarea, [contenteditable] {
 
    While body.gated is set the app is not merely hidden, it is never started:
    no socket, no polling, no API calls. These rules make sure nothing else in
-   the page is reachable either, including the tab bar and the top-bar
-   connection dot, which would otherwise sit there looking broken. */
+   the page is reachable either, including the tab bar and the connection pill,
+   which would otherwise sit there looking broken. */
 body.gated main > *:not(#install-gate),
 body.gated .tabs,
 body.gated .conn { display: none !important; }
+body.gated main { padding-bottom: calc(28px + env(safe-area-inset-bottom)); }
 
 .install-gate {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  padding: 28px 18px 32px;
-  gap: 0;
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  padding: 48px 6px 32px;
 }
-.install-mark { margin-bottom: 18px; }
-.install-mark img { display: block; }
-.install-title {
-  margin: 0 0 10px;
-  font-size: 19px;
-  font-weight: 700;
-  color: var(--green);
-  letter-spacing: .04em;
-}
-.install-why { margin: 0 0 20px; font-size: 13px; color: var(--muted); max-width: 30em; }
+.install-mark { display: block; border-radius: 22px; margin-bottom: 20px; }
+.install-title { margin: 0 0 10px; font: 700 24px/1.2 var(--font-display); letter-spacing: -.01em; }
+.install-why { margin: 0 0 20px; font-size: 15px; color: var(--muted); max-width: 30em; }
 .install-steps {
-  margin: 0 0 8px;
-  padding-left: 22px;
-  text-align: left;
-  max-width: 30em;
-  font-size: 14px;
-  line-height: 1.7;
-  color: var(--text);
+  margin: 0 0 8px; padding: 16px 16px 16px 38px;
+  text-align: left; max-width: 30em; width: 100%;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  font-size: 15px; line-height: 1.6;
 }
 .install-steps li { margin-bottom: 6px; }
-.install-steps strong { color: var(--green); font-weight: 700; }
-.install-note {
-  margin: 14px 0 0;
-  font-size: 12px;
-  color: var(--muted);
-  max-width: 30em;
-}
+.install-steps li:last-child { margin-bottom: 0; }
+.install-steps strong { color: var(--accent); }
+.install-note { margin: 14px 0 0; font-size: 13px; color: var(--muted); max-width: 30em; }
 .install-gate .btn.wide { max-width: 22em; }
 
 /* --- Offline overlay ------------------------------------------------------
 
    A fixed overlay rather than a body class like the install gate, because this
    one is transient: the app keeps its state underneath and reappears intact the
-   moment the device answers again. */
+   moment the device answers again. Above everything, the ringing screen
+   included: a ringing alarm on an unreachable device cannot be stopped from
+   here. */
 .offline {
   position: fixed;
   inset: 0;
-  z-index: 50;
+  z-index: 70;
   background: var(--bg);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px 18px;
-  /* Clear of the notch on a phone, where this is most likely to be seen. */
-  padding-top: calc(24px + env(safe-area-inset-top));
-  padding-bottom: calc(24px + env(safe-area-inset-bottom));
+  padding: calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));
 }
 .offline-inner { text-align: center; max-width: 30em; }
-.offline-mark { display: block; margin: 0 auto 20px; }
-.offline-title {
-  margin: 0 0 12px;
-  font-size: 19px;
-  font-weight: 700;
-  color: var(--green);
-  letter-spacing: .04em;
-}
-.offline-body { margin: 0 0 10px; font-size: 13px; color: var(--muted); line-height: 1.6; }
-.offline-seen { margin: 0 0 18px; font-size: 12px; color: var(--dim, var(--muted)); }
-.offline .btn.wide { max-width: 18em; margin-left: auto; margin-right: auto; }
+.offline-mark { display: block; margin: 0 auto 20px; border-radius: 22px; }
+.offline-title { margin: 0 0 12px; font: 700 22px/1.25 var(--font-display); }
+.offline-body { margin: 0 0 10px; font-size: 15px; color: var(--muted); line-height: 1.55; }
+.offline-seen { margin: 0 0 18px; font-size: 13px; color: var(--faint); }
+.offline .btn.wide { max-width: 18em; }

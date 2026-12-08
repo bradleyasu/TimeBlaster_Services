@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#0b0f0b">
+<meta name="theme-color" content="#140a24">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Timeblaster">
@@ -14,28 +14,21 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<header class="topbar">
-  <div class="brand">TIMEBLASTER</div>
-  <div class="conn" id="conn" title="Connection to the Timeblaster">●</div>
-</header>
-
 <main>
   <!-- Shown instead of the app when the page is open in a browser rather than
        launched from the home screen. Everything else in main is hidden while
        body.gated is set, and the app is never wired up or connected, so this is
        genuinely the only thing reachable. -->
   <section class="install-gate" id="install-gate" hidden>
-    <div class="install-mark" aria-hidden="true">
-      <img src="assets/icon-192.png" alt="" width="96" height="96">
-    </div>
+    <img class="install-mark" src="assets/icon-192.png" alt="" width="96" height="96">
     <h1 class="install-title" id="install-title">Add Timeblaster to your home screen</h1>
     <p class="install-why" id="install-why">
       Timeblaster is designed to run as an app, not a web page.
     </p>
     <ol class="install-steps" id="install-steps"></ol>
-    <button class="btn wide" id="btn-install" hidden>INSTALL</button>
+    <button class="btn primary wide" id="btn-install" hidden>Install</button>
     <p class="install-note" id="install-note" hidden></p>
-    <button class="btn wide ghost" id="btn-install-continue" hidden>CONTINUE IN BROWSER</button>
+    <button class="btn wide" id="btn-install-continue" hidden>Continue in browser</button>
   </section>
 
   <!-- Covers the app whenever the Timeblaster cannot be reached. Every control
@@ -44,154 +37,290 @@
        app's state is left intact underneath, so coming back is instant. -->
   <section class="offline" id="offline" hidden>
     <div class="offline-inner">
-      <img class="offline-mark" src="assets/icon-192.png" alt="" width="104" height="104">
+      <img class="offline-mark" src="assets/icon-192.png" alt="" width="96" height="96">
       <h1 class="offline-title">Can&rsquo;t reach the Timeblaster</h1>
       <p class="offline-body" id="offline-body">
         Check that you are on the same Wi-Fi network as the Timeblaster, and that it is powered on.
       </p>
       <p class="offline-seen" id="offline-seen" hidden></p>
-      <button class="btn wide" id="btn-offline-retry">TRY AGAIN</button>
+      <button class="btn primary wide" id="btn-offline-retry">Try again</button>
     </div>
   </section>
 
-  <!-- The ringing-alarm banner takes over the top of the screen, because when it
-       is showing there is exactly one thing the user wants to do. -->
+  <!-- A ringing alarm takes over the whole screen, because when it is ringing
+       there is exactly one thing the user wants to do. -->
   <section class="ringing" id="ringing" hidden>
-    <div class="ringing-label" id="ringing-label">ALARM</div>
+    <div class="ringing-ring" aria-hidden="true">
+      <div class="ringing-icon">
+        <svg viewBox="0 0 24 24" width="48" height="48"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2 2"></path><path d="M5 3 2 6"></path><path d="m22 6-3-3"></path></svg>
+      </div>
+    </div>
+    <div class="eyebrow accent">Alarm</div>
+    <div class="ringing-time" id="ringing-time">--:--</div>
+    <h1 class="ringing-label" id="ringing-label">Alarm</h1>
+    <div class="ringing-sub" id="ringing-sub"></div>
     <div class="ringing-buttons">
-      <button class="btn danger" id="btn-dismiss">DISMISS</button>
-      <button class="btn" id="btn-snooze">SNOOZE</button>
+      <button class="btn big" id="btn-snooze">Snooze</button>
+      <button class="btn primary big" id="btn-dismiss">Dismiss</button>
+      <p class="hint center">On the clock: tap the Wi-Fi button to snooze, press the big red button to dismiss.</p>
     </div>
   </section>
 
-  <section class="clock-panel">
-    <div class="clock" id="clock">--:--</div>
-    <div class="clock-sub" id="clock-sub">&nbsp;</div>
-    <div class="clock-next" id="next-alarm">No alarms scheduled</div>
-  </section>
+  <!-- A snoozed alarm is a banner rather than a takeover: there is nothing to
+       do but wait or dismiss, and the rest of the app should stay usable. -->
+  <div class="snoozed" id="snoozed" hidden>
+    <svg class="icon" viewBox="0 0 24 24" width="20" height="20"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"></path></svg>
+    <span class="snoozed-label" id="snoozed-label">Snoozed</span>
+    <button class="btn small" id="btn-dismiss-snoozed">Dismiss</button>
+  </div>
 
-  <nav class="tabs" role="tablist">
-    <button class="tab active" data-tab="alarms" role="tab">ALARMS</button>
-    <button class="tab" data-tab="tv" role="tab">TV</button>
-  <button class="tab" data-tab="guide" role="tab">GUIDE</button>
-    <button class="tab" data-tab="settings" role="tab">SETTINGS</button>
-    <button class="tab" data-tab="system" role="tab">SYSTEM</button>
-  </nav>
+  <!-- Home -->
+  <section class="view" id="tab-home">
+    <div class="view-head">
+      <div>
+        <div class="eyebrow">TIMEBLASTER</div>
+        <div class="home-date" id="clock-sub">&nbsp;</div>
+      </div>
+      <div class="conn" id="conn" title="Connection to the Timeblaster"><span class="dot"></span><span id="conn-text">Connecting</span></div>
+    </div>
+
+    <div class="card clock-card">
+      <div class="clock" id="clock">--:--</div>
+      <div class="divider"></div>
+      <div class="next" id="next-alarm-row">
+        <div class="tile-icon">
+          <svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2 2"></path><path d="M5 3 2 6"></path><path d="m22 6-3-3"></path></svg>
+        </div>
+        <div class="next-text">
+          <div class="small muted">Next alarm</div>
+          <div class="next-when" id="next-alarm">No alarms scheduled</div>
+        </div>
+        <div class="small muted" id="next-alarm-in"></div>
+      </div>
+    </div>
+
+    <div class="section-title">On the TV now</div>
+    <div class="card now-card" id="now-card">
+      <div class="now-art">
+        <span class="badge accent" id="now-badge">TV</span>
+        <span class="badge dark" id="now-sound">Sound: HDMI</span>
+        <div class="now-channel" id="now-channel">&nbsp;</div>
+      </div>
+      <div class="now-body">
+        <div class="now-row">
+          <div class="now-title" id="now-title">&nbsp;</div>
+          <div class="small muted nowrap" id="now-times"></div>
+        </div>
+        <div class="progress" id="now-progress-wrap"><div class="progress-fill" id="now-progress"></div></div>
+        <div class="small muted" id="now-next"></div>
+      </div>
+    </div>
+
+    <div class="quick">
+      <button class="quick-btn" id="btn-quick-channels">
+        <svg viewBox="0 0 24 24" width="22" height="22"><rect x="2" y="7" width="20" height="14" rx="2"></rect><path d="m17 2-5 5-5-5"></path></svg>
+        Channels
+      </button>
+      <button class="quick-btn" id="btn-quick-sound">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path d="M11 5 6 9H2v6h4l5 4V5z"></path><path d="M15.5 8.5a5 5 0 0 1 0 7"></path></svg>
+        <span id="quick-sound-label">TV sound</span>
+      </button>
+      <button class="quick-btn" id="btn-quick-standby">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"></path></svg>
+        Standby
+      </button>
+    </div>
+  </section>
 
   <!-- Alarms -->
-  <section class="panel" id="tab-alarms">
+  <section class="view" id="tab-alarms" hidden>
+    <div class="view-head">
+      <h1 class="view-title">Alarms</h1>
+      <button class="fab" id="btn-add" aria-label="New alarm">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>
+      </button>
+    </div>
+
+    <div class="card volume-card">
+      <svg class="icon accent" viewBox="0 0 24 24" width="22" height="22"><path d="M11 5 6 9H2v6h4l5 4V5z"></path><path d="M15.5 8.5a5 5 0 0 1 0 7"></path><path d="M19 5a10 10 0 0 1 0 14"></path></svg>
+      <div class="grow">
+        <div class="spread"><span class="strong">Alarm volume</span><span class="muted" id="volume-readout">--%</span></div>
+        <div class="progress thick"><div class="progress-fill" id="volume-bar"></div></div>
+        <div class="small muted" id="volume-hint">Set by the VOLUME knob on the Timeblaster.</div>
+      </div>
+    </div>
+
     <div class="list" id="alarm-list"></div>
-    <button class="btn wide" id="btn-add">+ NEW ALARM</button>
+    <p class="hint center">Tap an alarm to edit or delete it.</p>
   </section>
 
-  <!-- Television -->
-  <section class="panel" id="tab-tv" hidden>
-    <div class="row-head">
-      <h2>CHANNEL</h2>
-      <button class="btn small" id="btn-refresh-channels">REFRESH</button>
+  <!-- Watch: the channels of whatever the MODE knob has the television in -->
+  <section class="view" id="tab-watch" hidden>
+    <div class="view-head">
+      <h1 class="view-title">Watch</h1>
+      <button class="icon-btn" id="btn-refresh-channels" aria-label="Refresh channels">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path d="M21 12a9 9 0 1 1-3-6.7"></path><path d="M21 3v6h-6"></path></svg>
+      </button>
     </div>
-    <!-- Which mode the mode knob has the television in. The list below is
-         that mode's channels. -->
-    <div class="kv" id="tv-mode"></div>
+
+    <div class="segmented" id="watch-seg">
+      <button class="seg-btn" data-view="tv">TV channels</button>
+      <button class="seg-btn" data-view="ambience">Ambience</button>
+    </div>
+    <div class="mode-line" id="tv-mode"></div>
     <p class="hint" id="tv-hint"></p>
     <div class="list" id="channel-list"></div>
-    <button class="btn wide ghost" id="btn-clear-channel">SHOW STANDBY IMAGE</button>
+
+    <div class="card row-card">
+      <div>
+        <div class="strong">TV sound</div>
+        <div class="small muted">The TV AUDIO knob switches this too</div>
+      </div>
+      <div class="segmented compact" id="watch-audio">
+        <button class="seg-btn" data-audio="hdmi">HDMI</button>
+        <button class="seg-btn" data-audio="speaker">Clock</button>
+      </div>
+    </div>
+    <button class="btn wide" id="btn-clear-channel">
+      <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"></path></svg>
+      Show standby image
+    </button>
   </section>
 
-  <!-- Settings -->
-  <section class="panel" id="tab-guide" hidden>
-    <div class="row-head">
-      <h2>WHAT'S ON</h2>
-      <button class="btn small" id="btn-refresh-guide">REFRESH</button>
+  <!-- Guide -->
+  <section class="view" id="tab-guide" hidden>
+    <div class="view-head">
+      <div>
+        <h1 class="view-title">Guide</h1>
+        <div class="small muted" id="guide-hint">Tap a channel to see its schedule.</div>
+      </div>
+      <button class="icon-btn" id="btn-refresh-guide" aria-label="Refresh the guide">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path d="M21 12a9 9 0 1 1-3-6.7"></path><path d="M21 3v6h-6"></path></svg>
+      </button>
     </div>
     <div class="chips" id="guide-channels"></div>
-    <p class="hint" id="guide-hint">Tap a channel to see its schedule.</p>
     <div class="guide" id="guide-list"></div>
   </section>
 
-  <section class="panel" id="tab-settings" hidden>
-    <label class="field">
-      <span>Timezone</span>
-      <input type="text" id="set-timezone" placeholder="America/New_York" autocapitalize="none" autocorrect="off">
-    </label>
-    <label class="field toggle">
-      <span>24-hour clock</span>
-      <span class="switch"><input type="checkbox" id="set-clock24"><span></span></span>
-    </label>
-    <label class="field toggle">
-      <span>7-segment display</span>
-      <span class="switch"><input type="checkbox" id="set-display-on"><span></span></span>
-    </label>
-    <p class="hint">The display has no dimmer, so this is a switch rather than a
-      brightness level.</p>
-    <label class="field">
-      <span>Default alarm sound</span>
-      <select id="set-sound"></select>
-    </label>
-    <label class="field">
-      <span>TV audio output</span>
-      <select id="set-tv-audio">
-        <option value="hdmi">HDMI</option>
-        <option value="speaker">USB speaker</option>
-      </select>
-    </label>
+  <!-- Settings, including what used to be the System tab -->
+  <section class="view" id="tab-settings" hidden>
+    <div class="view-head">
+      <h1 class="view-title">Settings</h1>
+    </div>
+
+    <div class="section-title">Clock</div>
+    <div class="group">
+      <label class="row">
+        <span>Time zone</span>
+        <input type="text" id="set-timezone" placeholder="America/New_York" autocapitalize="none" autocorrect="off" spellcheck="false">
+      </label>
+      <label class="row">
+        <span>24-hour clock</span>
+        <span class="switch"><input type="checkbox" id="set-clock24"><span></span></span>
+      </label>
+      <label class="row">
+        <span>Clock display on</span>
+        <span class="switch"><input type="checkbox" id="set-display-on"><span></span></span>
+      </label>
+    </div>
+    <p class="hint">The display has no dimmer, so this is a switch rather than a brightness level.</p>
+
+    <div class="section-title">Alarm sounds</div>
+    <div class="group">
+      <label class="row">
+        <span>Default sound</span>
+        <select id="set-sound"></select>
+      </label>
+      <div id="sound-list"></div>
+    </div>
+    <button class="btn wide" id="btn-stop-preview">Stop preview</button>
+
+    <div class="section-title">TV</div>
+    <div class="group">
+      <div class="row">
+        <span>TV sound</span>
+        <div class="segmented compact" id="set-tv-audio">
+          <button class="seg-btn" data-audio="hdmi">HDMI</button>
+          <button class="seg-btn" data-audio="speaker">Clock</button>
+        </div>
+      </div>
+    </div>
     <p class="hint">
-      HDMI sends the television's sound to the display. Choose the USB speaker
-      when the display has no sound of its own. The audio knob on the
-      Timeblaster switches this too, and wins when it is next turned.
+      HDMI sends the television's sound to the TV. Clock plays it on the Timeblaster's
+      own speaker, for a display with no sound of its own. The TV AUDIO knob switches
+      this too, and wins when it is next turned.
     </p>
 
-    <div class="field toggle" id="remote-row" hidden>
-      <span>Remote access</span>
-      <span class="switch"><input type="checkbox" id="set-remote"><span></span></span>
+    <div class="group" id="remote-row" hidden>
+      <label class="row">
+        <span>Remote access</span>
+        <span class="switch"><input type="checkbox" id="set-remote"><span></span></span>
+      </label>
     </div>
-    <p class="hint" id="remote-hint" hidden>
-      Enable this setting to allow remote access.
-    </p>
+    <p class="hint" id="remote-hint" hidden>Reach the Timeblaster through Raspberry Pi Connect when you are away from home.</p>
 
     <p class="hint">Changes take effect as you make them.</p>
 
-    <h2>ALARM VOLUME</h2>
-    <div class="volume" id="volume-readout">--%</div>
-    <p class="hint" id="volume-hint">Set by the physical knob on the Timeblaster.</p>
-
-    <h2>ALARM SOUNDS</h2>
-    <div class="list" id="sound-list"></div>
-    <button class="btn wide ghost" id="btn-stop-preview">STOP PREVIEW</button>
-  </section>
-
-  <!-- System -->
-  <section class="panel" id="tab-system" hidden>
-    <div class="health" id="health"></div>
-    <h2>NETWORK</h2>
-    <div class="kv" id="wifi-status"></div>
-    <button class="btn wide ghost" id="btn-wifi-setup">START WI-FI SETUP</button>
+    <div class="section-title">Wi-Fi</div>
+    <div class="group" id="wifi-status"></div>
+    <button class="btn wide" id="btn-wifi-setup">Start Wi-Fi setup</button>
     <p class="hint">
       The usual way to reconfigure Wi-Fi is to hold the Wi-Fi button on the Timeblaster
-      for five seconds. Starting setup from here disconnects this page.
+      for five seconds. Starting setup from here disconnects this app.
     </p>
 
-    <h2>CONTROLLER FIRMWARE</h2>
-    <div class="kv" id="firmware-status"></div>
+    <div class="section-title">Clock firmware</div>
+    <div class="group" id="firmware-status"></div>
     <!-- Disabled until the Timeblaster holds firmware newer than the Nano is
          running. Nothing else ever starts an update. -->
-    <button class="btn wide ghost" id="btn-update-firmware" disabled>UPDATE FIRMWARE</button>
+    <button class="btn wide" id="btn-update-firmware" disabled>Update firmware</button>
     <p class="hint" id="firmware-hint"></p>
 
-    <h2>APP</h2>
-    <div class="kv" id="app-version"></div>
-    <button class="btn wide ghost" id="btn-refresh-app">REFRESH APP</button>
+    <div class="section-title">Health</div>
+    <div class="group" id="health"></div>
+
+    <div class="section-title">App</div>
+    <div class="group" id="app-version"></div>
+    <button class="btn wide" id="btn-refresh-app">Refresh app</button>
     <p class="hint">
-      Reloads this page and discards anything the browser or a service worker has
-      cached, so a newly deployed version is picked up.
+      Reloads this app and discards anything the browser has cached, so a newly
+      deployed version is picked up.
     </p>
   </section>
 </main>
 
+<nav class="tabs" role="tablist">
+  <button class="tab active" data-tab="home" role="tab">
+    <span class="tab-icon"><svg viewBox="0 0 24 24" width="22" height="22"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg></span>
+    Home
+  </button>
+  <button class="tab" data-tab="alarms" role="tab">
+    <span class="tab-icon"><svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2 2"></path><path d="M5 3 2 6"></path><path d="m22 6-3-3"></path></svg></span>
+    Alarms
+  </button>
+  <button class="tab" data-tab="watch" role="tab">
+    <span class="tab-icon"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="2" y="7" width="20" height="14" rx="2"></rect><path d="m17 2-5 5-5-5"></path></svg></span>
+    Watch
+  </button>
+  <button class="tab" data-tab="guide" role="tab">
+    <span class="tab-icon"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 10h18"></path><path d="M9 10v10"></path></svg></span>
+    Guide
+  </button>
+  <button class="tab" data-tab="settings" role="tab">
+    <span class="tab-icon"><svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3"></path><path d="M12 19v3"></path><path d="m4.9 4.9 2.1 2.1"></path><path d="m17 17 2.1 2.1"></path><path d="M2 12h3"></path><path d="M19 12h3"></path><path d="m4.9 19.1 2.1-2.1"></path><path d="m17 7 2.1-2.1"></path></svg></span>
+    Settings
+  </button>
+</nav>
+
 <!-- Alarm editor -->
 <div class="sheet" id="editor" hidden>
   <div class="sheet-inner">
-    <h2 id="editor-title">NEW ALARM</h2>
+    <div class="sheet-grip"></div>
+    <div class="sheet-head">
+      <button class="link-btn" id="ed-cancel">Cancel</button>
+      <h2 id="editor-title">New alarm</h2>
+      <button class="link-btn accent" id="ed-save">Save</button>
+    </div>
 
     <!-- A native time control: on iOS this is the Clock app's hour / minute /
          AM-PM wheel, on Android the platform picker, and on a desktop a spinner
@@ -202,36 +331,42 @@
       <input type="time" id="ed-time" step="60" required>
     </div>
 
-    <label class="field">
-      <span>Label</span>
-      <input type="text" id="ed-label" maxlength="64" placeholder="Wake up">
-    </label>
+    <div class="section-title">Repeat</div>
+    <div class="days" id="ed-days"></div>
 
-    <div class="field">
-      <span>Repeat</span>
-      <div class="days" id="ed-days"></div>
+    <div class="group">
+      <label class="row">
+        <span>Label</span>
+        <input type="text" id="ed-label" maxlength="64" placeholder="Wake up">
+      </label>
+      <div class="row">
+        <span>Sound</span>
+        <div class="row-end">
+          <select id="ed-sound"></select>
+          <button class="round-btn accent" id="ed-preview" aria-label="Preview sound">
+            <svg viewBox="0 0 24 24" width="14" height="14"><path class="fill" d="M7 4v16l13-8z"></path></svg>
+          </button>
+        </div>
+      </div>
+      <div class="row">
+        <span>Snooze for</span>
+        <div class="stepper">
+          <button class="round-btn" id="ed-snooze-dec" aria-label="Shorter snooze">&minus;</button>
+          <b id="ed-snooze-value">9 min</b>
+          <button class="round-btn" id="ed-snooze-inc" aria-label="Longer snooze">+</button>
+        </div>
+      </div>
+      <div class="row">
+        <span>Stop ringing after</span>
+        <div class="stepper">
+          <button class="round-btn" id="ed-autostop-dec" aria-label="Stop sooner">&minus;</button>
+          <b id="ed-autostop-value">15 min</b>
+          <button class="round-btn" id="ed-autostop-inc" aria-label="Stop later">+</button>
+        </div>
+      </div>
     </div>
 
-    <label class="field">
-      <span>Sound</span>
-      <select id="ed-sound"></select>
-    </label>
-
-    <label class="field">
-      <span>Snooze <b id="ed-snooze-value">9</b> min</span>
-      <input type="range" id="ed-snooze" min="0" max="30" step="1">
-    </label>
-
-    <label class="field">
-      <span>Stop ringing after <b id="ed-autostop-value">15</b> min</span>
-      <input type="range" id="ed-autostop" min="1" max="60" step="1">
-    </label>
-
-    <div class="sheet-buttons">
-      <button class="btn" id="ed-save">SAVE</button>
-      <button class="btn ghost" id="ed-cancel">CANCEL</button>
-      <button class="btn danger" id="ed-delete" hidden>DELETE</button>
-    </div>
+    <button class="btn danger wide" id="ed-delete" hidden>Delete alarm</button>
   </div>
 </div>
 

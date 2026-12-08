@@ -241,7 +241,7 @@ The button is the intended path, but two others exist for when it is impractical
 
 ### From the companion app
 
-**SYSTEM → START WI-FI SETUP**. Useful when the Timeblaster is already on the
+**Settings → Wi-Fi → Start Wi-Fi setup**. Useful when the Timeblaster is already on the
 network and you want to move it to a different one. It disconnects the page you
 are using, so it asks for confirmation first.
 
