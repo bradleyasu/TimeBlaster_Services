@@ -67,6 +67,55 @@ type Config struct {
 	Firmware Firmware `toml:"firmware"`
 	Ambience Ambience `toml:"ambience"`
 	Guide    Guide    `toml:"guide"`
+	Standby  Standby  `toml:"standby"`
+}
+
+// Standby configures the card on the standby screen, which takes turns showing
+// what is on each channel now and the films, marathons and featured shows
+// coming up later.
+type Standby struct {
+	// CardInterval is how long each card stays up.
+	CardInterval Duration `toml:"card_interval"`
+	// LaterDays is how far ahead the "Later" cards look. They can only see as
+	// far as ErsatzTV publishes its guide.
+	LaterDays int `toml:"later_days"`
+	// LaterMax caps the number of "Later" cards, nearest first.
+	LaterMax int `toml:"later_max"`
+	// Featured are time slots whose shows get a "Later" card alongside the
+	// films, such as Sunday night's line-up.
+	Featured []FeaturedSlot `toml:"featured"`
+}
+
+// FeaturedSlot is a weekly slot whose shows are worth announcing.
+type FeaturedSlot struct {
+	// Label names the slot on its cards, such as "Sunday night".
+	Label string `toml:"label"`
+	// Day is the weekday, in English: "Sunday".
+	Day string `toml:"day"`
+	// Time is when the slot starts, as 24-hour "21:00". A show counts if it
+	// starts within a few minutes of it.
+	Time string `toml:"time"`
+	// Channels are the channel numbers the slot is on.
+	Channels []string `toml:"channels"`
+}
+
+// Weekday parses the slot's day.
+func (f FeaturedSlot) Weekday() (time.Weekday, bool) {
+	for d := time.Sunday; d <= time.Saturday; d++ {
+		if strings.EqualFold(strings.TrimSpace(f.Day), d.String()) {
+			return d, true
+		}
+	}
+	return 0, false
+}
+
+// Minute parses the slot's time as minutes after midnight.
+func (f FeaturedSlot) Minute() (int, bool) {
+	t, err := time.Parse("15:04", strings.TrimSpace(f.Time))
+	if err != nil {
+		return 0, false
+	}
+	return t.Hour()*60 + t.Minute(), true
 }
 
 // Guide configures the guide mode: the listings, with the channel the channel
@@ -746,6 +795,11 @@ func Default() Config {
 			ScanTimeout:     Dur(20 * time.Second),
 		},
 		Guide: Guide{PageInterval: Dur(8 * time.Second)},
+		Standby: Standby{
+			CardInterval: Dur(6 * time.Second),
+			LaterDays:    7,
+			LaterMax:     5,
+		},
 		Ambience: Ambience{
 			// Not under /var/lib/timeblaster, which only the service account
 			// can enter: videos are large, and copying them in should be a
@@ -956,6 +1010,31 @@ func (c Config) Validate() error {
 
 	if c.Guide.PageInterval.Duration < time.Second {
 		add("guide.page_interval must be at least a second")
+	}
+
+	// standby
+	if c.Standby.CardInterval.Duration < 2*time.Second {
+		add("standby.card_interval must be at least two seconds")
+	}
+	if c.Standby.LaterDays < 1 || c.Standby.LaterDays > 14 {
+		add("standby.later_days must be between 1 and 14, got %d", c.Standby.LaterDays)
+	}
+	if c.Standby.LaterMax < 0 || c.Standby.LaterMax > 10 {
+		add("standby.later_max must be between 0 and 10, got %d", c.Standby.LaterMax)
+	}
+	for i, f := range c.Standby.Featured {
+		if l := strings.TrimSpace(f.Label); l == "" || len([]rune(l)) > 20 {
+			add("standby.featured[%d].label must be 1-20 characters", i)
+		}
+		if _, ok := f.Weekday(); !ok {
+			add("standby.featured[%d].day %q is not a weekday", i, f.Day)
+		}
+		if _, ok := f.Minute(); !ok {
+			add("standby.featured[%d].time %q is not a 24-hour time like \"21:00\"", i, f.Time)
+		}
+		if len(f.Channels) == 0 {
+			add("standby.featured[%d].channels must list at least one channel", i)
+		}
 	}
 
 	// ambience

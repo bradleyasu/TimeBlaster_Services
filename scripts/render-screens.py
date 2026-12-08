@@ -86,6 +86,7 @@ LAYOUT = {
     "alarm_value": (232, 758),     # baseline-left of the next alarm's text
     "wifi_pill_right": 1800,       # right edge of the Wi-Fi pill
     "wifi_pill_top": 66,
+    "card": (1000, 250, 800, 556),  # the On Now / Later card; its contents are live
 }
 
 
@@ -238,25 +239,14 @@ def no_channel(scale):
     scr.icon("alarm", x + 56, y + 58, 34, ACCENT)
     scr.text((LAYOUT["alarm_value"][0], y + 44), "Next alarm", "Inter-Regular.ttf", 22, MUTED, anchor="ls")
 
-    # The "no channel" card.
-    cx, cy, cw, ch = 1000, 330, 800, 420
+    # The card on the right. Only its frame is here: the daemon fills it with
+    # what is on now and later, or says no channel is selected.
+    cx, cy, cw, ch = LAYOUT["card"]
     scr.rrect(cx, cy, cw, ch, 36, fill=SURFACE, outline=LINE, width=1)
-    kx, ky, kr = cx + 116, cy + 120, 60
-    scr.d.ellipse([scr.S(kx - kr), scr.S(ky - kr), scr.S(kx + kr), scr.S(ky + kr)],
-                  fill=SURFACE_2, outline=LINE, width=scr.S(3))
-    scr.rrect(kx - 3, ky - kr + 12, 6, 38, 3, fill=ACCENT)
-    scr.text((cx + 210, cy + 106), "No channel", "SpaceGrotesk-Bold.ttf", 60, TEXT, anchor="ls")
-    scr.text((cx + 210, cy + 170), "selected", "SpaceGrotesk-Bold.ttf", 60, TEXT, anchor="ls")
-    lines = [[("Turn the ", SOFT, "Inter-Regular.ttf"), ("CHANNEL", ACCENT, "Inter-Bold.ttf"),
-              (" knob to start", SOFT, "Inter-Regular.ttf")],
-             [("watching, or pick a channel in", SOFT, "Inter-Regular.ttf")],
-             [("the Timeblaster app.", SOFT, "Inter-Regular.ttf")]]
-    ly = cy + 280
-    for parts in lines:
-        lx = cx + 56
-        for s, colour, f in parts:
-            lx += scr.text((lx, ly), s, f, 34, colour, anchor="ls")
-        ly += 50
+    hx = cx + 4
+    for s, colour, f in (("Turn the ", MUTED, "Inter-Regular.ttf"), ("CHANNEL", ACCENT, "Inter-Bold.ttf"),
+                         (" knob to start watching", MUTED, "Inter-Regular.ttf")):
+        hx += scr.text((hx, cy + ch + 62), s, f, 28, colour, anchor="ls")
     scr.text((W - 120, 1010), "timeblaster.local", "Inter-Regular.ttf", 24, FAINT, anchor="rs")
     return scr
 

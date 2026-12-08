@@ -448,6 +448,23 @@ websocket_ping_interval = "20s"
 # them, holding each page this long. Changing channel jumps to its page.
 page_interval = "8s"
 
+[standby]
+# The standby screen's card takes turns showing what is on each channel now,
+# then the films, marathons and featured shows coming up later.
+card_interval = "6s"
+# How far ahead "Later" looks, and how many of those cards to show. It can only
+# see as far ahead as ErsatzTV publishes its guide.
+later_days = 7
+later_max = 5
+
+# Slots whose shows get a "Later" card too. Add one [[standby.featured]] block
+# per slot; a show counts if it starts within a few minutes of the time.
+[[standby.featured]]
+label = "Sunday night"
+day = "Sunday"
+time = "21:00"
+channels = ["1", "5"]
+
 [ambience]
 # One folder per ambience channel, picked with the channel knob in ambience mode:
 #   ch1/fireplace.mp4            a single video loops seamlessly

@@ -82,6 +82,7 @@ assets: ## Regenerate the PWA icons
 .PHONY: screens
 screens: ## Re-render the television's startup, standby and shutdown screens (needs Pillow, numpy, ffmpeg)
 	python3 scripts/render-screens.py
+	python3 scripts/gen-text-metrics.py
 
 .PHONY: splash-check
 splash-check: ## Report what the boot screen would paint (safe anywhere)

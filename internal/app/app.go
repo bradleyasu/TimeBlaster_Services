@@ -98,6 +98,18 @@ type App struct {
 	// see standby.go.
 	standbyMu    sync.Mutex
 	standbyDrawn string
+	// standbyShowing is whether the standby screen was up at the last check.
+	standbyShowing bool
+	// standbyGuide is the schedule behind the standby card, re-read by
+	// runStandbyGuide; nil when there is none to show.
+	standbyGuide *ersatztv.Guide
+	// standbyOSD is the television's on-screen size, for placing posters.
+	standbyOSD [2]int
+	// posterDrawn is the poster overlay as last sent to mpv.
+	posterDrawn posterOverlay
+	// standbyWake asks runStandbyGuide to refresh now, when the screen appears.
+	standbyWake chan struct{}
+	posters     *posterCache
 	// knobWork tracks switches the audio knob has started in the background,
 	// so shutdown can let them finish before the database closes under them.
 	knobWork sync.WaitGroup
@@ -518,6 +530,8 @@ func (a *App) initMedia(deps Deps) error {
 		player = a.tvSuper
 	}
 	a.tvPlayer = player
+	a.standbyWake = make(chan struct{}, 1)
+	a.posters = newPosterCache(filepath.Join(a.cfg.Storage.RuntimeDir, "posters"), etv.Artwork, a.clock.Now)
 
 	overlayCfg := a.cfg.Overlay
 	if v, ok, _ := a.store.GetSetting(storage.KeyChannelOverlayOn); ok {
@@ -597,6 +611,7 @@ func (a *App) registerTasks() {
 	a.sup.add("screen", false, a.runScreen)
 	if a.media != nil && a.tvPlayer != nil {
 		a.sup.add("standby-info", false, a.runStandbyInfo)
+		a.sup.add("standby-guide", false, a.runStandbyGuide)
 	}
 	a.sup.add("clock-broadcast", false, a.runClockBroadcast)
 	a.sup.add("sound-library-refresh", false, a.runLibraryRefresh)

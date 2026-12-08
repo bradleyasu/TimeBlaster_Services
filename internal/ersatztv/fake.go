@@ -2,6 +2,7 @@ package ersatztv
 
 import (
 	"context"
+	"fmt"
 	"sync"
 )
 
@@ -20,6 +21,8 @@ type Fake struct {
 	calls int
 	// guideReads counts Guide invocations, for the schedule's caching.
 	guideReads int
+	// artwork is served by Artwork, by request path.
+	artwork map[string][]byte
 }
 
 // NewFake returns a fake with the given channels.
@@ -93,6 +96,34 @@ func (f *Fake) SetGuide(x XMLTV) {
 	f.mu.Lock()
 	f.guide = x
 	f.mu.Unlock()
+}
+
+// Artwork serves an image set with SetArtwork.
+func (f *Fake) Artwork(_ context.Context, src string) ([]byte, error) {
+	path, err := ArtworkRequestPath(src)
+	if err != nil {
+		return nil, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.Err != nil {
+		return nil, f.Err
+	}
+	b, ok := f.artwork[path]
+	if !ok {
+		return nil, fmt.Errorf("%w: no artwork at %s", ErrUnavailable, path)
+	}
+	return b, nil
+}
+
+// SetArtwork makes an image available at an artwork path.
+func (f *Fake) SetArtwork(path string, image []byte) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.artwork == nil {
+		f.artwork = map[string][]byte{}
+	}
+	f.artwork[path] = image
 }
 
 // Ping reports the configured error.

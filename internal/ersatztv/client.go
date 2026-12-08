@@ -88,6 +88,8 @@ type API interface {
 	// deliberately not merged with the lineup here: the caller already holds the
 	// authoritative channel list, so merging needs no second playlist fetch.
 	Guide(ctx context.Context) (XMLTV, error)
+	// Artwork fetches an image the guide refers to, such as a poster.
+	Artwork(ctx context.Context, src string) ([]byte, error)
 	// Ping reports whether the server is reachable.
 	Ping(ctx context.Context) error
 	// BaseURL returns the configured server address, for diagnostics.
@@ -199,6 +201,35 @@ func (c *Client) Guide(ctx context.Context) (XMLTV, error) {
 		return XMLTV{}, err
 	}
 	return ParseXMLTV(body)
+}
+
+// ArtworkPath is where ErsatzTV serves the posters and stills its guide links to.
+const ArtworkPath = "/iptv/artwork/"
+
+// Artwork fetches an image the guide links to.
+//
+// Only the link's path is used, and only under ArtworkPath: the image is always
+// fetched from the configured server, so a guide entry can never make the
+// daemon request anything else.
+func (c *Client) Artwork(ctx context.Context, src string) ([]byte, error) {
+	path, err := ArtworkRequestPath(src)
+	if err != nil {
+		return nil, err
+	}
+	return c.get(ctx, path)
+}
+
+// ArtworkRequestPath checks an artwork link and returns its path.
+func ArtworkRequestPath(src string) (string, error) {
+	u, err := url.Parse(src)
+	if err != nil {
+		return "", fmt.Errorf("ersatztv: artwork link %q: %w", src, err)
+	}
+	p := u.EscapedPath()
+	if !strings.HasPrefix(p, ArtworkPath) || strings.Contains(p, "..") || strings.Contains(p, "%") {
+		return "", fmt.Errorf("ersatztv: %q is not an artwork link", src)
+	}
+	return p, nil
 }
 
 // Ping checks that the server is up. It uses the playlist endpoint because a

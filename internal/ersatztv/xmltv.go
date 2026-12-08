@@ -22,6 +22,27 @@ type Programme struct {
 	// Description is the episode synopsis, with its whitespace collapsed to
 	// single spaces. Empty for most music videos.
 	Description string `json:"description,omitempty"`
+	// Categories are every category the guide lists, in order: "Movie" or
+	// "Series" first, then the genres. Category is the first of them.
+	Categories []string `json:"categories,omitempty"`
+	// Episode is the on-screen episode number, such as "S02E14".
+	Episode string `json:"episode,omitempty"`
+	// Year is the release year ErsatzTV publishes for films.
+	Year string `json:"year,omitempty"`
+	// Rating is the content rating, such as "PG-13".
+	Rating string `json:"rating,omitempty"`
+	// Poster is the artwork's URL on the ErsatzTV server, if it has any.
+	Poster string `json:"poster,omitempty"`
+}
+
+// HasCategory reports whether the guide lists the programme under name.
+func (p Programme) HasCategory(name string) bool {
+	for _, c := range p.Categories {
+		if strings.EqualFold(c, name) {
+			return true
+		}
+	}
+	return false
 }
 
 // Duration is how long the programme runs.
@@ -67,13 +88,26 @@ type xmltvChannel struct {
 }
 
 type xmltvProgramme struct {
-	Start    string `xml:"start,attr"`
-	Stop     string `xml:"stop,attr"`
-	Channel  string `xml:"channel,attr"`
-	Title    string `xml:"title"`
-	SubTitle string `xml:"sub-title"`
-	Category string `xml:"category"`
-	Desc     string `xml:"desc"`
+	Start      string         `xml:"start,attr"`
+	Stop       string         `xml:"stop,attr"`
+	Channel    string         `xml:"channel,attr"`
+	Title      string         `xml:"title"`
+	SubTitle   string         `xml:"sub-title"`
+	Categories []string       `xml:"category"`
+	Desc       string         `xml:"desc"`
+	Date       string         `xml:"date"`
+	Rating     string         `xml:"rating>value"`
+	Icon       xmltvIcon      `xml:"icon"`
+	Episodes   []xmltvEpisode `xml:"episode-num"`
+}
+
+type xmltvIcon struct {
+	Src string `xml:"src,attr"`
+}
+
+type xmltvEpisode struct {
+	System string `xml:"system,attr"`
+	Value  string `xml:",chardata"`
 }
 
 // xmltvLayouts are the timestamp forms XMLTV allows. ErsatzTV emits the first;
@@ -110,16 +144,34 @@ func ParseXMLTV(body []byte) (XMLTV, error) {
 		if !ok || !stop.After(start) {
 			continue
 		}
-		out.Programmes[p.Channel] = append(out.Programmes[p.Channel], Programme{
+		var cats []string
+		for _, c := range p.Categories {
+			if c = strings.TrimSpace(c); c != "" {
+				cats = append(cats, c)
+			}
+		}
+		prog := Programme{
 			Start:    start,
 			Stop:     stop,
 			Title:    strings.TrimSpace(p.Title),
 			SubTitle: strings.TrimSpace(p.SubTitle),
-			Category: strings.TrimSpace(p.Category),
 			// Synopses arrive with the line breaks of whatever they were
 			// scraped from; they are reflowed for display anyway.
 			Description: strings.Join(strings.Fields(p.Desc), " "),
-		})
+			Categories:  cats,
+			Year:        year(p.Date),
+			Rating:      strings.TrimSpace(p.Rating),
+			Poster:      strings.TrimSpace(p.Icon.Src),
+		}
+		if len(cats) > 0 {
+			prog.Category = cats[0]
+		}
+		for _, e := range p.Episodes {
+			if e.System == "onscreen" {
+				prog.Episode = strings.TrimSpace(e.Value)
+			}
+		}
+		out.Programmes[p.Channel] = append(out.Programmes[p.Channel], prog)
 	}
 	for id := range out.Programmes {
 		sort.SliceStable(out.Programmes[id], func(i, j int) bool {
@@ -127,6 +179,20 @@ func ParseXMLTV(body []byte) (XMLTV, error) {
 		})
 	}
 	return out, nil
+}
+
+// year takes the year from an XMLTV date, which may be "2001" or "20010613".
+func year(date string) string {
+	date = strings.TrimSpace(date)
+	if len(date) < 4 {
+		return ""
+	}
+	for _, r := range date[:4] {
+		if r < '0' || r > '9' {
+			return ""
+		}
+	}
+	return date[:4]
 }
 
 func parseXMLTVTime(s string) (time.Time, bool) {
