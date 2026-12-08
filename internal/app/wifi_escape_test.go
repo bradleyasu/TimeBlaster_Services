@@ -152,7 +152,62 @@ func TestDoubleTappingTheWiFiButtonRestartsTheServices(t *testing.T) {
 	passRestartDelay(t, h)
 }
 
-func TestASingleTapOrTwoSlowTapsDoNothing(t *testing.T) {
+// onAChannel tunes the television to the first channel, so a move to the
+// standby screen can be seen.
+func onAChannel(t *testing.T, h *harness) {
+	t.Helper()
+	h.syncChannels(t)
+	// New channels with no knob position queue a move to the standby screen;
+	// let it land before tuning, or it lands after and undoes the tuning.
+	time.Sleep(50 * time.Millisecond)
+	if err := h.app.media.SelectBand(context.Background(), 0); err != nil {
+		t.Fatal(err)
+	}
+	if h.app.media.ShowingNoChannelScreen() {
+		t.Fatal("still on the standby screen after choosing a channel")
+	}
+}
+
+func TestASingleTapShowsTheStandbyScreen(t *testing.T) {
+	h := newHarness(t, nil)
+	onAChannel(t, h)
+	tapWiFi(h)
+	waitFor(t, "the standby screen", func() bool {
+		h.clock.Advance(250 * time.Millisecond)
+		return h.app.media.ShowingNoChannelScreen()
+	})
+	if restarted(h) {
+		t.Error("a single tap restarted the services")
+	}
+}
+
+func TestASingleTapWaitsOutTheDoubleTapWindow(t *testing.T) {
+	h := newHarness(t, nil)
+	onAChannel(t, h)
+	tapWiFi(h)
+	h.clock.Advance(doubleTapWindow - 100*time.Millisecond)
+	time.Sleep(20 * time.Millisecond)
+	if h.app.media.ShowingNoChannelScreen() {
+		t.Error("acted before a second tap could have come")
+	}
+}
+
+func TestADoubleTapDoesNotShowTheStandbyScreen(t *testing.T) {
+	h := newHarness(t, nil)
+	onAChannel(t, h)
+	tapWiFi(h)
+	h.clock.Advance(300 * time.Millisecond)
+	tapWiFi(h)
+	for range 10 {
+		h.clock.Advance(250 * time.Millisecond)
+		time.Sleep(2 * time.Millisecond)
+	}
+	if h.app.media.ShowingNoChannelScreen() {
+		t.Error("the first tap of a double tap went to the standby screen")
+	}
+}
+
+func TestTwoSlowTapsDoNotRestart(t *testing.T) {
 	h := newHarness(t, nil)
 	tapWiFi(h)
 	h.clock.Advance(2 * time.Second)

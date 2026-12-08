@@ -326,10 +326,14 @@ func TestWiFiButtonNeedsAFiveSecondHold(t *testing.T) {
 	defer cancel()
 	go func() { _ = h.app.router.Run(ctx) }()
 
-	// A short press does nothing at all.
+	// A short press does not enter setup mode.
 	h.app.router.ButtonEdge(protocol.ButtonWiFi, true)
 	h.clock.Advance(200 * time.Millisecond)
 	h.app.router.ButtonEdge(protocol.ButtonWiFi, false)
+	time.Sleep(50 * time.Millisecond)
+	// Let the tap's wait for a second tap run out, so the timer below is the
+	// hold's own.
+	h.clock.Advance(doubleTapWindow)
 	time.Sleep(50 * time.Millisecond)
 
 	for _, call := range h.wifi.Calls() {

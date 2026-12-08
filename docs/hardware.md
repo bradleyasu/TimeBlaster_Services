@@ -139,7 +139,7 @@ when pressed. No external resistor is needed.
 
 | Button | Pin | Function |
 | --- | --- | --- |
-| Wi-Fi setup | `D2` | **Hold five seconds** to enter Wi-Fi setup mode. A short press does nothing. |
+| Wi-Fi setup | `D2` | **Hold five seconds** to enter Wi-Fi setup mode. A tap shows the standby screen, or snoozes a ringing alarm. |
 | Alarm Off (big red) | `D3` | **Press** to dismiss a ringing alarm. **Hold ten seconds** to shut the Timeblaster down. |
 
 The firmware debounces for 25 ms and reports edges. The Wi-Fi button's
@@ -153,7 +153,7 @@ The Wi-Fi button does four things:
 | Hold five seconds | Enter Wi-Fi setup mode. Held again during setup: cancel it and rejoin the saved network (`bAcK`). |
 | Tap once **while an alarm rings** | Snooze it, for that alarm's snooze length. The display flashes `SnooZE`. The big red button still means off. |
 | Tap twice within 0.7 s | Restart the Timeblaster's services -- the daemon (with the TV player, the Nano link and the app) and the Wi-Fi helper. The display shows `rEStArt`; everything is back within 10-20 seconds. Refused, showing `no`, while an alarm is ringing or snoozed, during a firmware update, or during Wi-Fi setup. ErsatzTV is left running. |
-| Tap once otherwise | Nothing. |
+| Tap once otherwise | Put the TV on the standby screen, as the app's Standby button does. It acts once the 0.7 s for a second tap has passed, so a double tap never shows standby first. Only in TV mode; in Guide or Ambience mode it does nothing. Turning the channel knob picks a channel again. |
 
 ### Shutting down with the big red button
 

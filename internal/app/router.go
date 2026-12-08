@@ -14,6 +14,7 @@ import (
 	"github.com/bradsheets/timeblaster/internal/hardware"
 	"github.com/bradsheets/timeblaster/internal/input"
 	"github.com/bradsheets/timeblaster/internal/protocol"
+	"github.com/bradsheets/timeblaster/internal/screen"
 	"github.com/bradsheets/timeblaster/internal/state"
 	"github.com/bradsheets/timeblaster/internal/storage"
 	"github.com/bradsheets/timeblaster/internal/wifi"
@@ -148,8 +149,8 @@ func (a *App) handleAlarmOffButton(ev input.ButtonEvent) {
 }
 
 // doubleTapWindow is how close together two taps of the Wi-Fi button must be
-// to count as a double tap. A single tap does nothing, so there is no waiting
-// to see whether a second follows.
+// to count as a double tap. A single tap waits this long before it acts, so
+// the first tap of a double tap never does anything of its own.
 const doubleTapWindow = 700 * time.Millisecond
 
 // restartDelay leaves rEStArt on the display long enough to be read before
@@ -157,8 +158,9 @@ const doubleTapWindow = 700 * time.Millisecond
 const restartDelay = 1500 * time.Millisecond
 
 // wifiTapped handles one short press of the Wi-Fi button. While an alarm
-// rings, it snoozes it. Otherwise alone it does nothing, and the second of two
-// in quick succession restarts the Timeblaster's services.
+// rings, it snoozes it. Otherwise one on its own puts the television on the
+// standby screen, and the second of two in quick succession restarts the
+// Timeblaster's services instead.
 func (a *App) wifiTapped() {
 	now := a.clock.Now()
 
@@ -189,11 +191,46 @@ func (a *App) wifiTapped() {
 	a.tapMu.Unlock()
 
 	if !double {
-		a.log.Info("Wi-Fi button pressed briefly; hold it for five seconds to enter setup mode, " +
-			"or tap twice to restart the Timeblaster's services")
+		// Wait to see whether a second tap follows. If one does, it clears
+		// lastWiFiTap, and this tap was only the first half of a double tap.
+		go func() {
+			<-a.clock.NewTimer(doubleTapWindow).C()
+			a.tapMu.Lock()
+			alone := a.lastWiFiTap.Equal(now)
+			a.tapMu.Unlock()
+			if alone {
+				a.showStandbyFromButton()
+			}
+		}()
 		return
 	}
 	a.restartServices()
+}
+
+// showStandbyFromButton puts the television on the standby screen, as the
+// app's Standby button does. It applies only to TV mode: the guide and
+// ambience have no standby screen of their own, so there it does nothing.
+// The channel knob still rules; turning it picks a channel again.
+func (a *App) showStandbyFromButton() {
+	if a.media == nil {
+		return
+	}
+	// An alarm that began ringing during the wait takes the tap as a snooze
+	// next time; this one is not acted on.
+	if a.scheduler.IsRinging() {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	err := a.media.ShowNoChannel(ctx)
+	switch {
+	case err == nil:
+		a.log.Info("Wi-Fi button tapped; showing the standby screen")
+	case errors.Is(err, screen.ErrInactive):
+		a.log.Info("Wi-Fi button tapped; the standby screen is only for TV mode, so nothing changed")
+	default:
+		a.log.Warn("could not show the standby screen from the Wi-Fi button", "error", err)
+	}
 }
 
 // restartServices restarts the daemon and the Wi-Fi helper, from the Wi-Fi
@@ -248,9 +285,9 @@ func (a *App) restartServices() {
 
 // handleWiFiButton implements the Wi-Fi setup button.
 //
-// A five-second hold is the one and only way into Wi-Fi setup mode. A short
-// press does nothing; the device never enters setup mode on its own just because
-// a network is unreachable.
+// A five-second hold is the one and only way into Wi-Fi setup mode; the device
+// never enters setup mode on its own just because a network is unreachable. A
+// short press is wifiTapped: snooze, standby, or with a second, a restart.
 func (a *App) handleWiFiButton(ev input.ButtonEvent) {
 	if ev.Action != input.ActionHold {
 		if ev.Action == input.ActionShortPress {
