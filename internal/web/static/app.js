@@ -787,11 +787,11 @@
       var sub = pn.now
         ? (pn.now.title || 'Untitled') + ' · until ' + formatTime(new Date(pn.now.stop))
         : (pn.next ? 'Next: ' + (pn.next.title || 'Untitled') + ' at ' + formatTime(new Date(pn.next.start)) : '');
-      list.appendChild(channelRow(c.number, c.name || ('Channel ' + c.number), sub, on, tunable, function () {
+      list.appendChild(withPoster(channelRow(c.number, c.name || ('Channel ' + c.number), sub, on, tunable, function () {
         api('POST', 'api/channels/select', { number: c.number })
           .then(function () { toast('Channel ' + c.number); return refresh(); })
           .catch(fail);
-      }));
+      }), pn.now && pn.now.poster));
     });
   }
 
@@ -827,6 +827,26 @@
       (sub ? '<div class="channel-sub">' + escapeHTML(sub) + '</div>' : '') + '</div>' +
       (selected ? '<span class="on-pill">On TV</span>' : '');
     if (tappable && onTap) row.addEventListener('click', onTap);
+    return row;
+  }
+
+  // withPoster shows the poster of what a channel has on now in place of its
+  // number block, with the number as a badge on the poster's corner. A row
+  // with no poster, or one that will not load, keeps the plain number block.
+  function withPoster(row, poster) {
+    if (!poster) return row;
+    var num = row.querySelector('.channel-num');
+    var art = document.createElement('div');
+    art.className = 'channel-art';
+    var img = document.createElement('img');
+    img.alt = '';
+    img.addEventListener('error', function () {
+      if (art.parentNode) art.parentNode.replaceChild(num, art);
+    });
+    img.src = 'api/artwork?src=' + encodeURIComponent(poster);
+    art.appendChild(img);
+    row.replaceChild(art, num);
+    art.appendChild(num);
     return row;
   }
 
