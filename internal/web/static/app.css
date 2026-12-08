@@ -185,7 +185,7 @@ svg .fill { fill: currentColor; stroke: none; }
 
 .now-card { padding: 0; overflow: hidden; }
 .now-art {
-  position: relative; height: 128px; padding: 14px;
+  position: relative; height: 128px; padding: 14px; overflow: hidden;
   background: linear-gradient(160deg, #35205a, var(--surface-2) 60%);
   display: flex; align-items: flex-end;
 }
