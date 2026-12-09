@@ -492,7 +492,10 @@
     }
     var badge = document.createElement('span');
     badge.className = 'badge ' + (c.live ? 'live' : 'accent');
-    badge.textContent = c.live ? 'ON NOW · CH ' + c.channel : 'LATER' + (c.kind ? ' · ' + c.kind : '');
+    var marathon = c.kind === 'MARATHON';
+    badge.textContent = c.live
+      ? 'ON NOW · CH ' + c.channel + (marathon ? ' · MARATHON' : '')
+      : 'LATER' + (c.kind ? ' · ' + c.kind : '');
     art.appendChild(badge);
     var chan = document.createElement('div');
     chan.className = 'now-channel';
@@ -513,11 +516,13 @@
           Math.max(0, Math.min(100, (nowMs - start) / (stop - start) * 100)) + '%"></div></div>' : '') +
       (c.meta ? '<div class="small muted">' + escapeHTML(c.meta) + '</div>' : '') +
       (!c.live && c.genre ? '<div class="small muted">' + escapeHTML(c.genre) + '</div>' : '') +
-      '<div class="strip-hint">' + (c.live ? 'Tap to watch on the TV' : 'Tap to see it in the Guide') + '</div>';
+      '<div class="strip-hint">' + (c.live && !marathon ? 'Tap to watch on the TV' : 'Tap to see it in the Guide') + '</div>';
     card.appendChild(body);
 
     card.addEventListener('click', function () {
-      if (c.live) {
+      // A marathon opens the Guide on its channel, at the film on now or the
+      // one it starts with. Anything else on now tunes the TV to it.
+      if (c.live && !marathon) {
         api('POST', 'api/channels/select', { number: c.channel })
           .then(function () {
             toast('Channel ' + c.channel);

@@ -70,6 +70,9 @@ const marathonGap = 30 * time.Minute
 // marathonMin is how many films a run needs to be called a marathon.
 const marathonMin = 3
 
+// laterPerChannel is the most "Later" cards any one channel gets.
+const laterPerChannel = 2
+
 // soonWindow is how far ahead a channel with nothing on now looks for what
 // it shows next.
 const soonWindow = 2 * time.Hour
@@ -116,7 +119,7 @@ func standbyCards(g ersatztv.Guide, now time.Time, r standbyRules) []standbyCard
 	var marathons []marathon
 	inMarathon := map[progKey]bool{}
 	for _, ch := range g.Channels {
-		for _, m := range findMarathons(ch) {
+		for _, m := range findMarathons(ch, loc) {
 			marathons = append(marathons, m)
 			for _, f := range m.Films {
 				inMarathon[keyOf(ch.Number, f)] = true
@@ -230,11 +233,15 @@ func laterCards(g ersatztv.Guide, now time.Time, r standbyRules, marathons []mar
 
 	var out []standbyCard
 	seen := map[string]bool{}
+	perChannel := map[string]int{}
 	for _, l := range all {
-		if seen[l.key] {
+		// One card per title, and only a couple per channel, so one busy
+		// channel's day of films cannot crowd out everything else.
+		if seen[l.key] || perChannel[l.card.Channel] >= laterPerChannel {
 			continue
 		}
 		seen[l.key] = true
+		perChannel[l.card.Channel]++
 		out = append(out, l.card)
 		if len(out) == r.LaterMax {
 			break
@@ -374,12 +381,14 @@ func whenText(now, t time.Time, use24, from bool) string {
 	return day + " " + clock
 }
 
-// findMarathons finds the runs of films on a channel that share a name -- the
-// Harry Potter films back to back -- by the words their titles start with.
+// findMarathons finds a channel's marathons: runs of back-to-back films
+// that share a name -- the Harry Potter films -- by the words their titles
+// start with, and on Christmas Eve, Christmas Day and Halloween, any block of
+// films at all, which is a Christmas or Halloween Marathon whatever is in it.
 //
-// A run of unrelated films is not a marathon, which is what keeps an ordinary
-// evening of movies from being announced as one.
-func findMarathons(ch ersatztv.GuideChannel) []marathon {
+// Otherwise a run of unrelated films is not a marathon, which is what keeps an
+// ordinary evening of movies from being announced as one.
+func findMarathons(ch ersatztv.GuideChannel, loc *time.Location) []marathon {
 	var films []ersatztv.Program
 	for _, p := range ch.Programs {
 		if p.HasCategory("Movie") {
@@ -387,13 +396,51 @@ func findMarathons(ch ersatztv.GuideChannel) []marathon {
 		}
 	}
 	var out []marathon
+	for start := 0; start < len(films); {
+		// A run: films back to back, give or take filler between them.
+		end := start + 1
+		for end < len(films) && films[end].Start.Sub(films[end-1].Stop) <= marathonGap {
+			end++
+		}
+		// Within it, the films on a holiday, and those that are not.
+		run := films[start:end]
+		for i := 0; i < len(run); {
+			name := holidayName(run[i].Start.In(loc))
+			j := i + 1
+			for j < len(run) && holidayName(run[j].Start.In(loc)) == name {
+				j++
+			}
+			if name != "" && j-i >= marathonMin {
+				out = append(out, marathon{Name: name, Channel: ch, Films: run[i:j]})
+			} else {
+				out = append(out, namedMarathons(ch, run[i:j])...)
+			}
+			i = j
+		}
+		start = end
+	}
+	return out
+}
+
+// holidayName names the holiday a film starting at t falls on, for its
+// block's marathon: Christmas Eve and Christmas Day are both Christmas.
+func holidayName(t time.Time) string {
+	switch _, m, d := t.Date(); {
+	case m == time.October && d == 31:
+		return "Halloween"
+	case m == time.December && (d == 24 || d == 25):
+		return "Christmas"
+	}
+	return ""
+}
+
+// namedMarathons finds the runs among back-to-back films that share a name.
+func namedMarathons(ch ersatztv.GuideChannel, films []ersatztv.Program) []marathon {
+	var out []marathon
 	for i := 0; i < len(films); {
 		prefix := strings.Fields(films[i].Title)
 		j := i + 1
 		for ; j < len(films); j++ {
-			if films[j].Start.Sub(films[j-1].Stop) > marathonGap {
-				break
-			}
 			common := commonWords(prefix, strings.Fields(films[j].Title))
 			if seriesName(common) == "" {
 				break

@@ -102,11 +102,15 @@ func TestStandbyCardsGroupAMarathon(t *testing.T) {
 		films = append(films, film(title, start.Add(time.Duration(i)*(150*time.Minute)), 140*time.Minute))
 	}
 	// An ordinary evening of unrelated films is not a marathon.
-	films = append(films,
+	evening := []ersatztv.Program{
 		film("Jeepers Creepers", at(10, 21, 0), 90*time.Minute),
 		film("Freaky Friday", at(10, 22, 40), 97*time.Minute),
-		film("Backrooms", at(11, 0, 30), 110*time.Minute))
-	g := ersatztv.Guide{Channels: []ersatztv.GuideChannel{{Number: "3", Name: "Music TV", Programs: films}}}
+		film("Backrooms", at(11, 0, 30), 110*time.Minute),
+	}
+	g := ersatztv.Guide{Channels: []ersatztv.GuideChannel{
+		{Number: "3", Name: "Music TV", Programs: films},
+		{Number: "4", Name: "Spooky TV", Programs: evening},
+	}}
 	r := sundayRules()
 	r.LaterMax = 10
 
@@ -128,8 +132,10 @@ func TestStandbyCardsGroupAMarathon(t *testing.T) {
 		m.Genre != "Starting with Harry Potter and the Sorcerer's Stone" {
 		t.Errorf("marathon card: %+v", m)
 	}
-	if len(cards) != 4 {
-		t.Errorf("got %d cards, want the marathon and the three other films", len(cards))
+	// The marathon, and two of the evening's three films: no channel gets
+	// more than two.
+	if len(cards) != 3 {
+		t.Errorf("got %d cards, want the marathon and two of the other films: %+v", len(cards), cards)
 	}
 
 	// While it is on, the channel's card says so.
@@ -407,5 +413,60 @@ func TestHighlightsAreTheStandbyCards(t *testing.T) {
 	}
 	if later.Live || later.Kind != "MOVIE" || later.Title != "Backrooms" || later.When == "" || later.Poster == "" || later.Start.IsZero() {
 		t.Errorf("later card: %+v", later)
+	}
+}
+
+func TestAHolidayBlockOfFilmsIsAMarathon(t *testing.T) {
+	block := func(day time.Time) []ersatztv.Program {
+		var ps []ersatztv.Program
+		for i, title := range []string{"Elf", "Home Alone", "The Polar Express", "Jingle All the Way"} {
+			ps = append(ps, film(title, day.Add(time.Duration(i)*2*time.Hour), 100*time.Minute))
+		}
+		return ps
+	}
+	r := standbyRules{LaterDays: 30, LaterMax: 5}
+	for _, tc := range []struct {
+		start time.Time
+		want  string
+	}{
+		{time.Date(2026, 12, 24, 12, 0, 0, 0, cardsLoc), "Christmas Marathon"},
+		{time.Date(2026, 12, 25, 9, 0, 0, 0, cardsLoc), "Christmas Marathon"},
+		{time.Date(2026, 10, 31, 14, 0, 0, 0, cardsLoc), "Halloween Marathon"},
+		{time.Date(2026, 12, 20, 12, 0, 0, 0, cardsLoc), ""},
+	} {
+		g := ersatztv.Guide{Channels: []ersatztv.GuideChannel{{Number: "3", Programs: block(tc.start)}}}
+		cards := standbyCards(g, tc.start.Add(-48*time.Hour), r)
+		got := ""
+		for _, c := range cards {
+			if c.Kind == "MARATHON" {
+				got = c.Title
+			}
+		}
+		if got != tc.want {
+			t.Errorf("%s: marathon %q, want %q (cards %+v)", tc.start.Format("Jan 2"), got, tc.want, cards)
+		}
+		if tc.want != "" && (len(cards) != 1 || cards[0].Meta != "4 films" || !strings.HasPrefix(cards[0].Genre, "Starting with Elf")) {
+			t.Errorf("%s: cards %+v", tc.start.Format("Jan 2"), cards)
+		}
+	}
+}
+
+func TestNoChannelGetsMoreThanTwoLaterCards(t *testing.T) {
+	now := at(8, 12, 0)
+	var busy []ersatztv.Program
+	for i, title := range []string{"Elf", "Jumanji", "Hook", "Big", "Clue"} {
+		busy = append(busy, film(title, at(9, 8+3*i, 0), 100*time.Minute))
+	}
+	g := ersatztv.Guide{Channels: []ersatztv.GuideChannel{
+		{Number: "3", Programs: busy},
+		{Number: "4", Programs: []ersatztv.Program{film("Backrooms", at(12, 21, 0), 110*time.Minute)}},
+	}}
+	cards := standbyCards(g, now, standbyRules{LaterDays: 7, LaterMax: 5})
+	var got []string
+	for _, c := range cards {
+		got = append(got, c.Channel+" "+c.Title)
+	}
+	if strings.Join(got, ", ") != "3 Elf, 3 Jumanji, 4 Backrooms" {
+		t.Errorf("cards: %v", got)
 	}
 }
