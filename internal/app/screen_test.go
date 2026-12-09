@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/bradsheets/timeblaster/internal/config"
 	"github.com/bradsheets/timeblaster/internal/ersatztv"
@@ -193,4 +194,38 @@ func TestAnUnfittedModeKnobLeavesTheTVAlone(t *testing.T) {
 	if activeMode(h) != config.ModeTV {
 		t.Errorf("a floating mode pin switched the television to %q", activeMode(h))
 	}
+}
+
+func TestASingleTapShowsStandbyFromAmbience(t *testing.T) {
+	h := ambienceHarness(t)
+	h.app.router.PotReport(input.PotChannel, 400)
+	h.app.router.PotReport(input.PotMode, modeKnobAmbience)
+	waitFor(t, "ambience", func() bool { return lastLoad(h) == "fire.mp4" })
+
+	tapWiFi(h)
+	waitFor(t, "the standby screen", func() bool {
+		h.clock.Advance(250 * time.Millisecond)
+		return activeMode(h) == config.ModeTV && h.app.media.ShowingNoChannelScreen()
+	})
+
+	// The knobs still rule: the channel knob goes back to ambience.
+	h.app.router.PotReport(input.PotChannel, 3800)
+	waitFor(t, "back to ambience", func() bool {
+		return activeMode(h) == config.ModeAmbience && lastLoad(h) == "1.mp4"
+	})
+}
+
+func TestASingleTapShowsStandbyFromTheGuide(t *testing.T) {
+	h := newHarness(t, nil)
+	h.syncChannels(t)
+	h.app.router.PotReport(input.PotChannel, 400)
+	guide := h.app.screen.Index(config.ModeGuide)
+	h.app.OnModeSelect(input.ModeSelect{Band: guide})
+	waitFor(t, "the guide", func() bool { return activeMode(h) == config.ModeGuide })
+
+	tapWiFi(h)
+	waitFor(t, "the standby screen", func() bool {
+		h.clock.Advance(250 * time.Millisecond)
+		return activeMode(h) == config.ModeTV && h.app.media.ShowingNoChannelScreen()
+	})
 }

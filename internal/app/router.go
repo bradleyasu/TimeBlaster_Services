@@ -14,7 +14,6 @@ import (
 	"github.com/bradsheets/timeblaster/internal/hardware"
 	"github.com/bradsheets/timeblaster/internal/input"
 	"github.com/bradsheets/timeblaster/internal/protocol"
-	"github.com/bradsheets/timeblaster/internal/screen"
 	"github.com/bradsheets/timeblaster/internal/state"
 	"github.com/bradsheets/timeblaster/internal/storage"
 	"github.com/bradsheets/timeblaster/internal/wifi"
@@ -211,30 +210,37 @@ func (a *App) wifiTapped() {
 	a.restartServices()
 }
 
-// showStandbyFromButton puts the television on the standby screen, as the
-// app's Standby button does. It applies only to TV mode: the guide and
-// ambience have no standby screen of their own, so there it does nothing.
-// The channel knob still rules; turning it picks a channel again.
+// showStandbyFromButton puts the television on the standby screen from any
+// mode: TV mode with no channel, as the app's Standby button does. From the
+// guide or ambience it switches to TV mode to get there. Like a choice made in
+// the app, it holds until a knob is next turned: the channel knob then picks
+// up where the mode knob points, and the mode knob picks its mode.
 func (a *App) showStandbyFromButton() {
-	if a.media == nil {
-		return
-	}
 	// An alarm that began ringing during the wait takes the tap as a snooze
 	// next time; this one is not acted on.
 	if a.scheduler.IsRinging() {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-	err := a.media.ShowNoChannel(ctx)
-	switch {
-	case err == nil:
+	if a.screen == nil {
+		if a.media == nil {
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		if err := a.media.ShowNoChannel(ctx); err != nil {
+			a.log.Warn("could not show the standby screen from the Wi-Fi button", "error", err)
+			return
+		}
 		a.log.Info("Wi-Fi button tapped; showing the standby screen")
-	case errors.Is(err, screen.ErrInactive):
-		a.log.Info("Wi-Fi button tapped; the standby screen is only for TV mode, so nothing changed")
-	default:
-		a.log.Warn("could not show the standby screen from the Wi-Fi button", "error", err)
+		return
 	}
+	tv := a.screen.Index(config.ModeTV)
+	if tv < 0 {
+		a.log.Warn("Wi-Fi button tapped, but there is no TV mode to show the standby screen in")
+		return
+	}
+	a.log.Info("Wi-Fi button tapped; showing the standby screen", "from", a.screen.Active().ID())
+	a.screen.Request(tv, -1)
 }
 
 // restartServices restarts the daemon and the Wi-Fi helper, from the Wi-Fi
