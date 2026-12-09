@@ -431,6 +431,9 @@ svg .fill { fill: currentColor; stroke: none; }
   background: rgba(8, 4, 15, .72);
   display: flex; align-items: flex-end; justify-content: center;
   overflow-y: auto;
+  /* A sheet taller than the screen scrolls itself, and never hands the
+     gesture on to the page behind it. */
+  overscroll-behavior: contain;
 }
 .sheet-inner {
   width: 100%; max-width: 560px;

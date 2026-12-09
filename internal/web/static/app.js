@@ -641,6 +641,30 @@
     renderSteppers();
   }
 
+  // The page behind the editor sheet must not scroll. overflow: hidden on the
+  // body is not enough on iOS, which scrolls the page anyway when the sheet
+  // has nothing of its own to scroll; pinning the body in place, offset by
+  // where it was scrolled to, is. Closing puts it back where it was.
+  var lockedScrollY = null;
+
+  function lockPageScroll() {
+    if (lockedScrollY !== null) return;
+    lockedScrollY = window.scrollY;
+    var b = document.body.style;
+    b.position = 'fixed';
+    b.top = -lockedScrollY + 'px';
+    b.left = '0';
+    b.right = '0';
+  }
+
+  function unlockPageScroll() {
+    if (lockedScrollY === null) return;
+    var b = document.body.style;
+    b.position = b.top = b.left = b.right = '';
+    window.scrollTo(0, lockedScrollY);
+    lockedScrollY = null;
+  }
+
   function openEditor(a) {
     editing = a || null;
     $('editor-title').textContent = a ? 'Edit alarm' : 'New alarm';
@@ -668,9 +692,11 @@
 
     fillSoundSelect($('ed-sound'), a ? a.sound_id : '');
     $('editor').hidden = false;
+    lockPageScroll();
   }
 
   function closeEditor() {
+    if (!$('editor').hidden) unlockPageScroll();
     $('editor').hidden = true;
     editing = null;
     stopPreview(); // a preview started from the editor goes with it
