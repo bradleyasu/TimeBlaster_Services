@@ -35,10 +35,13 @@ type standbyCard struct {
 	Meta string
 	// Genre is the third, quieter line.
 	Genre string
-	// Start and Stop bound a live program, for its timeline.
+	// Start and Stop bound the program: a live one's timeline, or when a
+	// later one (a whole marathon) runs.
 	Start, Stop time.Time
 	// Poster is the artwork link from the guide, if there is one.
 	Poster string
+	// Still is a landscape frame from the episode, if the guide has one.
+	Still string
 }
 
 // standbyRules are the settings that choose the cards.
@@ -196,6 +199,7 @@ func laterCards(g ersatztv.Guide, now time.Time, r standbyRules, marathons []mar
 		c.Meta = fmt.Sprintf("%d films", len(m.Films))
 		c.Genre = "Starting with " + first.Title
 		c.When = whenText(now, first.Start.In(loc), r.Clock24h, true)
+		c.Start, c.Stop = first.Start, m.Films[len(m.Films)-1].Stop
 		all = append(all, later{first.Start, "marathon:" + strings.ToLower(m.Name), c})
 	}
 	for _, ch := range g.Channels {
@@ -218,6 +222,7 @@ func laterCards(g ersatztv.Guide, now time.Time, r standbyRules, marathons []mar
 			c := cardFor(ch, p)
 			c.Kind = kind
 			c.When = whenText(now, p.Start.In(loc), r.Clock24h, false)
+			c.Start, c.Stop = p.Start, p.Stop
 			all = append(all, later{p.Start, strings.ToLower(p.Title), c})
 		}
 	}
@@ -251,7 +256,7 @@ func featuredLabel(rules []featuredRule, ch string, p ersatztv.Program, loc *tim
 
 // cardFor fills in what a program's card says about the program itself.
 func cardFor(ch ersatztv.GuideChannel, p ersatztv.Program) standbyCard {
-	c := standbyCard{Channel: ch.Number, ChannelName: ch.Name, Title: p.Title, Poster: p.Poster}
+	c := standbyCard{Channel: ch.Number, ChannelName: ch.Name, Title: p.Title, Poster: p.Poster, Still: p.Still}
 	switch {
 	case p.HasCategory("Music") && p.SubTitle != "":
 		// Music videos are listed as the artist, with the song as the episode.

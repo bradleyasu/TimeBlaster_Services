@@ -380,3 +380,32 @@ func TestArtworkLinksStayOnTheServer(t *testing.T) {
 		t.Errorf("got %q, %v", p, err)
 	}
 }
+
+func TestHighlightsAreTheStandbyCards(t *testing.T) {
+	h := newHarness(t, nil)
+	h.syncChannels(t)
+	now := h.clock.Now()
+	show := prog("The Joy of Painting", now.Add(-10*time.Minute), time.Hour, "Series")
+	show.Still = "http://127.0.0.1:8409/iptv/artwork/thumbnails/S.jpg"
+	h.etv.SetGuide(ersatztv.XMLTV{
+		Programs: map[string][]ersatztv.Program{
+			"C1": {show},
+			"C2": {film("Backrooms", now.Add(5*time.Hour), 110*time.Minute)},
+		},
+		Numbers: map[string]string{"C1": "1", "C2": "2"},
+	})
+	got, err := h.app.Highlights(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("got %d cards: %+v", len(got), got)
+	}
+	live, later := got[0], got[1]
+	if !live.Live || live.Channel != "1" || live.Still == "" || live.When != "" || live.Stop.IsZero() {
+		t.Errorf("live card: %+v", live)
+	}
+	if later.Live || later.Kind != "MOVIE" || later.Title != "Backrooms" || later.When == "" || later.Poster == "" || later.Start.IsZero() {
+		t.Errorf("later card: %+v", later)
+	}
+}

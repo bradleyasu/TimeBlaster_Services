@@ -99,7 +99,10 @@
       </div>
     </div>
 
-    <div class="section-title">On the TV now</div>
+    <div class="section-title">On now &amp; later</div>
+    <!-- The TV card first; app.js adds each other channel's program on now, then
+         what is coming up, to swipe through. -->
+    <div class="now-strip" id="now-strip">
     <div class="card now-card" id="now-card">
       <div class="now-art" id="now-art">
         <div class="now-art-bg" id="now-art-bg"></div>
@@ -117,6 +120,8 @@
         <div class="small muted" id="now-next"></div>
       </div>
     </div>
+    </div>
+    <div class="now-dots" id="now-dots"></div>
 
     <div class="quick">
       <button class="quick-btn" id="btn-quick-channels">

@@ -6,6 +6,7 @@
    and must not depend on reaching a font server. */
 
 :root {
+  --live: #FF7A9A;
   --bg: #140a24;
   --surface: #1f1236;
   --surface-2: #2a1a47;
@@ -196,7 +197,7 @@ svg .fill { fill: currentColor; stroke: none; }
   display: flex; align-items: flex-end;
 }
 .now-art .badge { position: absolute; top: 14px; z-index: 1; }
-.now-art .badge.accent { left: 14px; }
+.now-art .badge.accent, .now-art .badge.live { left: 14px; }
 .now-art .badge.dark { right: 14px; }
 .now-channel { position: relative; z-index: 1; font-size: 14px; font-weight: 600; color: var(--soft); }
 
@@ -220,7 +221,27 @@ svg .fill { fill: currentColor; stroke: none; }
   border-radius: 8px; box-shadow: 0 4px 14px rgba(0, 0, 0, .45);
 }
 .now-art.art-poster { padding-left: 93px; }
-.now-art.art-poster .badge.accent { left: 93px; }
+.now-art.art-poster .badge.accent, .now-art.art-poster .badge.live { left: 93px; }
+/* The row of cards: the TV's, then each channel's program on now, then what is
+   coming up. It swipes like a native carousel -- scroll snapping, no script --
+   with the next card peeking in to say there is more. */
+.now-strip {
+  display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory;
+  margin: 0 -20px; padding: 0 20px; scroll-padding: 0 20px;
+  overscroll-behavior-x: contain;
+}
+.now-strip > .card { flex: 0 0 calc(100% - 26px); scroll-snap-align: start; }
+.now-strip > .card:only-child { flex-basis: 100%; }
+.now-dots { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-top: 10px; min-height: 6px; }
+.now-dots span { width: 6px; height: 6px; border-radius: 99px; background: var(--line); }
+.now-dots span.on { background: var(--text); }
+.now-dots span.on.live { background: var(--live); }
+.now-dots span.on.later { background: var(--accent); }
+.badge.live { background: rgba(255, 122, 154, .18); color: var(--live); }
+.strip-card { cursor: pointer; }
+.strip-card:active { filter: brightness(1.08); }
+.strip-hint { font-size: 13px; font-weight: 600; color: var(--accent); }
+
 .now-body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 10px; }
 .now-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .now-title { font-size: 17px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }

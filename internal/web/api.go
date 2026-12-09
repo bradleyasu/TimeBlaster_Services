@@ -468,6 +468,25 @@ func (s *Server) handleSelectChannel(w http.ResponseWriter, r *http.Request) {
 // than overriding it.
 const errOtherMode = "The Timeblaster is not in TV mode. Turn the mode knob to TV to change channels."
 
+// handleHighlights lists what is on each channel now and what is worth
+// knowing about later, for the Home tab.
+func (s *Server) handleHighlights(w http.ResponseWriter, r *http.Request) {
+	cards := []Highlight{}
+	if s.deps.Highlights != nil {
+		ctx, cancel := reqContext(r, 30*time.Second)
+		defer cancel()
+		got, err := s.deps.Highlights.Highlights(ctx)
+		if err != nil {
+			writeError(w, http.StatusServiceUnavailable, "could not read the guide", err.Error())
+			return
+		}
+		if got != nil {
+			cards = got
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"cards": cards})
+}
+
 // errNotAmbience is the answer to picking an ambience channel while the TV
 // shows something else: ambience is chosen with the mode knob.
 const errNotAmbience = "The Timeblaster is not in Ambience mode. Turn the mode knob to Ambience to change ambience channels."

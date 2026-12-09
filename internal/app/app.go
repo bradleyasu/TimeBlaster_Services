@@ -575,7 +575,7 @@ func (a *App) initWeb() error {
 	srv, err := web.NewServer(a.cfg.Web, web.Deps{
 		Config: a.cfg, Alarms: a.scheduler, Audio: a.audio, Media: mediaSvc,
 		Hardware: a.hardwareStatus(), Inputs: a.router, WiFi: a.wifi,
-		Settings: a, Snapshots: a, Firmware: a, Setup: a, Ambience: a, WebSocket: http.Handler(a.hub),
+		Settings: a, Snapshots: a, Firmware: a, Setup: a, Ambience: a, Highlights: a, WebSocket: http.Handler(a.hub),
 		Logger: a.log.With("component", "web"), Version: a.version,
 	})
 	if err != nil {

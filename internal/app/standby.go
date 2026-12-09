@@ -10,6 +10,7 @@ import (
 	"github.com/bradsheets/timeblaster/internal/alarm"
 	"github.com/bradsheets/timeblaster/internal/mpv"
 	"github.com/bradsheets/timeblaster/internal/storage"
+	"github.com/bradsheets/timeblaster/internal/web"
 )
 
 // The standby screen's live parts: the clock, the date, the next alarm and the
@@ -581,6 +582,38 @@ func (a *App) refreshStandbyGuide(ctx context.Context) {
 		}
 	}
 	a.posters.prepare(ctx, jobs, keep)
+}
+
+// Highlights lists what is on each channel now and what is worth knowing
+// about later, for the companion app's Home tab: the same cards, chosen by the
+// same rules, as the standby screen's.
+func (a *App) Highlights(ctx context.Context) ([]web.Highlight, error) {
+	if a.media == nil {
+		return nil, nil
+	}
+	loc := a.scheduler.Location()
+	now := a.clock.Now().In(loc)
+	g, err := a.media.GuideBetween(ctx, now, now.AddDate(0, 0, a.cfg.Standby.LaterDays))
+	if err != nil {
+		return nil, err
+	}
+	clock24 := storage.GetBool(a.store, storage.KeyClock24h, a.cfg.General.Clock24h)
+	cards := standbyCards(g, now, rulesFromConfig(a.cfg.Standby, clock24))
+	out := make([]web.Highlight, 0, len(cards))
+	for _, c := range cards {
+		h := web.Highlight{
+			Live: c.Live, Kind: c.Kind, Channel: c.Channel, ChannelName: c.ChannelName,
+			Title: c.Title, Meta: c.Meta, Genre: c.Genre, Start: c.Start, Stop: c.Stop,
+			Poster: c.Poster, Still: c.Still,
+		}
+		// A live card's headline is minutes left, which the app counts down
+		// itself from Stop; only a later card's says when.
+		if !c.Live {
+			h.When = c.When
+		}
+		out = append(out, h)
+	}
+	return out, nil
 }
 
 // forgetStandbyInfo records that the player has lost every overlay -- it was

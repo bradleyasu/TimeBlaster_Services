@@ -77,6 +77,35 @@ type AmbienceService interface {
 	SelectAmbience(ctx context.Context, number int) error
 }
 
+// Highlight is one card of the Home tab's row, and of the TV's standby card:
+// a program on now, or a film, marathon or featured show coming up.
+type Highlight struct {
+	// Live is set for a program on now.
+	Live bool `json:"live"`
+	// Kind is what makes it worth a card: "MOVIE", "MARATHON", a featured
+	// slot's label, or empty for an ordinary program on now.
+	Kind        string `json:"kind,omitempty"`
+	Channel     string `json:"channel"`
+	ChannelName string `json:"channel_name,omitempty"`
+	Title       string `json:"title"`
+	// Meta is year, rating and length for a film, the episode for a show,
+	// the artist for a music video, the count of films for a marathon.
+	Meta  string `json:"meta,omitempty"`
+	Genre string `json:"genre,omitempty"`
+	// When says when a later one starts, as the TV does: "Tonight 9:00 PM".
+	When  string    `json:"when,omitempty"`
+	Start time.Time `json:"start"`
+	Stop  time.Time `json:"stop"`
+	// Poster and Still are guide artwork links, for /api/artwork.
+	Poster string `json:"poster,omitempty"`
+	Still  string `json:"still,omitempty"`
+}
+
+// HighlightsService lists the highlights.
+type HighlightsService interface {
+	Highlights(ctx context.Context) ([]Highlight, error)
+}
+
 // ErrNoSuchAmbience is returned for an ambience channel that does not exist.
 var ErrNoSuchAmbience = errors.New("no such ambience channel")
 
@@ -177,6 +206,9 @@ type Deps struct {
 	Setup SetupModeService
 	// Ambience picks ambience channels. May be nil, which refuses.
 	Ambience AmbienceService
+	// Highlights lists what is on and coming up. May be nil, which lists
+	// nothing.
+	Highlights HighlightsService
 	// WebSocket is the hub handler, mounted at /api/ws.
 	WebSocket http.Handler
 	Logger    *slog.Logger
@@ -270,6 +302,7 @@ func (s *Server) routes() (http.Handler, error) {
 	// none of it.
 	mux.HandleFunc("GET /api/guide", s.handleGuide)
 	mux.HandleFunc("GET /api/artwork", s.handleArtwork)
+	mux.HandleFunc("GET /api/highlights", s.handleHighlights)
 	mux.HandleFunc("GET /api/wifi/status", s.handleWiFiStatus)
 	mux.HandleFunc("GET /api/wifi/networks", s.handleWiFiScan)
 	mux.HandleFunc("POST /api/wifi/setup", s.handleEnterSetup)

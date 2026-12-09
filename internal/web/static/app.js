@@ -439,6 +439,143 @@
     $('now-progress-wrap').hidden = !prog;
     if (prog) $('now-progress').style.width = progressPercent(prog) + '%';
     setNowArt(mode === 'ambience' ? null : prog);
+    renderStrip();
+  }
+
+  // --- Home: the row of cards -------------------------------------------------
+  //
+  // The TV's card first, then each other channel's program on now, then the
+  // films, marathons and featured shows coming up: the cards the TV's standby
+  // screen shows, from the same daemon code, so the two always agree.
+  var highlights = [];
+  var highlightsAt = 0;
+  var stripSignature = '';
+
+  function loadHighlights() {
+    return api('GET', 'api/highlights').then(function (d) {
+      highlights = (d && d.cards) || [];
+      highlightsAt = Date.now();
+      renderStrip();
+    }).catch(function () { /* the TV's card still shows on its own */ });
+  }
+
+  function highlightsStale() { return Date.now() - highlightsAt > 60000; }
+
+  function timeLeftText(ms) {
+    var m = Math.max(1, Math.ceil(ms / 60000));
+    if (m < 60) return m + ' min left';
+    return Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '') + ' left';
+  }
+
+  function artworkURL(src) { return 'api/artwork?src=' + encodeURIComponent(src); }
+
+  // stripCard builds one card, in the TV card's shape.
+  function stripCard(c, nowMs) {
+    var card = document.createElement('div');
+    card.className = 'card now-card strip-card';
+    var art = document.createElement('div');
+    art.className = 'now-art';
+    var kind = c.still ? 'still' : (c.poster ? 'poster' : '');
+    if (kind) {
+      art.classList.add('art-' + kind);
+      var bg = document.createElement('div');
+      bg.className = 'now-art-bg';
+      bg.style.backgroundImage = 'url("' + artworkURL(c.still || c.poster) + '")';
+      art.appendChild(bg);
+      if (kind === 'poster') {
+        var img = document.createElement('img');
+        img.className = 'now-poster';
+        img.alt = '';
+        img.src = artworkURL(c.poster);
+        art.appendChild(img);
+      }
+    }
+    var badge = document.createElement('span');
+    badge.className = 'badge ' + (c.live ? 'live' : 'accent');
+    badge.textContent = c.live ? 'ON NOW · CH ' + c.channel : 'LATER' + (c.kind ? ' · ' + c.kind : '');
+    art.appendChild(badge);
+    var chan = document.createElement('div');
+    chan.className = 'now-channel';
+    chan.textContent = c.live ? (c.channel_name || 'Channel ' + c.channel)
+      : 'Ch ' + c.channel + (c.channel_name ? ' · ' + c.channel_name : '');
+    art.appendChild(chan);
+    card.appendChild(art);
+
+    var start = new Date(c.start).getTime(), stop = new Date(c.stop).getTime();
+    var right = c.live ? timeLeftText(stop - nowMs) : (c.when || '');
+    var body = document.createElement('div');
+    body.className = 'now-body';
+    body.innerHTML =
+      '<div class="now-row"><div class="now-title">' + escapeHTML(c.title || 'Untitled') + '</div>' +
+      '<div class="small muted nowrap">' + escapeHTML(right) + '</div></div>' +
+      (c.live && stop > start
+        ? '<div class="progress"><div class="progress-fill" style="width:' +
+          Math.max(0, Math.min(100, (nowMs - start) / (stop - start) * 100)) + '%"></div></div>' : '') +
+      (c.meta ? '<div class="small muted">' + escapeHTML(c.meta) + '</div>' : '') +
+      (!c.live && c.genre ? '<div class="small muted">' + escapeHTML(c.genre) + '</div>' : '') +
+      '<div class="strip-hint">' + (c.live ? 'Tap to watch on the TV' : 'Tap to see it in the Guide') + '</div>';
+    card.appendChild(body);
+
+    card.addEventListener('click', function () {
+      if (c.live) {
+        api('POST', 'api/channels/select', { number: c.channel })
+          .then(function () {
+            toast('Channel ' + c.channel);
+            $('now-strip').scrollTo({ left: 0, behavior: 'smooth' });
+            return refresh();
+          })
+          .then(loadHighlights)
+          .catch(fail);
+      } else {
+        guideChannel = c.channel;
+        selectTab('guide');
+      }
+    });
+    return card;
+  }
+
+  // renderStrip lays out the row behind the TV's card. The channel on the TV
+  // is left out: the TV's card is already that. It rebuilds only when what it
+  // would show changes, so a swipe in progress is not disturbed, and keeps the
+  // card that was in view.
+  function renderStrip() {
+    var strip = $('now-strip'), dots = $('now-dots');
+    if (!strip) return;
+    var scr = screenInfo();
+    var onTV = (scr.mode || 'tv') === 'tv' ? (state && state.media && state.media.current_channel) : null;
+    var nowMs = deviceNow().getTime();
+    var cards = highlights.filter(function (c) { return !(c.live && c.channel === onTV); });
+    var signature = (onTV || '') + '|' + Math.floor(nowMs / 60000) + '|' +
+      cards.map(function (c) { return c.channel + '@' + c.start; }).join(',');
+    if (signature === stripSignature) return;
+    stripSignature = signature;
+
+    var width = strip.firstElementChild ? strip.firstElementChild.offsetWidth + 12 : 0;
+    var at = width ? Math.round(strip.scrollLeft / width) : 0;
+    var keyAt = at > 0 && strip.children[at] ? strip.children[at].dataset.key : '';
+
+    Array.prototype.slice.call(strip.querySelectorAll('.strip-card')).forEach(function (n) { n.remove(); });
+    var keep = 0;
+    cards.forEach(function (c, i) {
+      var card = stripCard(c, nowMs);
+      card.dataset.key = c.channel + '@' + c.start;
+      if (card.dataset.key === keyAt) keep = i + 1;
+      strip.appendChild(card);
+    });
+    if (width) strip.scrollLeft = keep * width;
+
+    var kinds = ['tv'].concat(cards.map(function (c) { return c.live ? 'live' : 'later'; }));
+    dots.innerHTML = kinds.length > 1
+      ? kinds.map(function (k) { return '<span class="' + k + '"></span>'; }).join('') : '';
+    markStripDot();
+  }
+
+  function markStripDot() {
+    var strip = $('now-strip'), dots = $('now-dots');
+    var first = strip.firstElementChild;
+    if (!first) return;
+    var i = Math.round(strip.scrollLeft / (first.offsetWidth + 12));
+    Array.prototype.forEach.call(dots.children, function (d, k) { d.classList.toggle('on', k === i); });
   }
 
   // The banner's artwork: the episode's still if the guide has one, else its
@@ -1454,6 +1591,7 @@
       }
     }
     if ((name === 'home' || name === 'watch') && guideIsStale()) loadGuide(false, true);
+    if (name === 'home' && highlightsStale()) loadHighlights();
   }
 
   function wire() {
@@ -1823,11 +1961,14 @@
     trackGuideHead();
     selectTab('home');
     refresh().then(loadSounds).then(loadSettings).then(loadAlarms);
+    loadHighlights();
+    $('now-strip').addEventListener('scroll', markStripDot, { passive: true });
     connect();
     clockTimer = setInterval(renderClock, 1000);
     // "On now" ages; keep it fresh while the app is open.
     setInterval(function () {
       if (!document.hidden && guideIsStale()) loadGuide(false, currentTab !== 'guide');
+      if (!document.hidden && currentTab === 'home') loadHighlights();
     }, 60000);
 
     if ('serviceWorker' in navigator) {
