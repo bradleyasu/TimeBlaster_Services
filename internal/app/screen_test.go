@@ -1,6 +1,8 @@
 package app
 
 import (
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,6 +14,8 @@ import (
 	"github.com/bradsheets/timeblaster/internal/ersatztv"
 	"github.com/bradsheets/timeblaster/internal/input"
 	"github.com/bradsheets/timeblaster/internal/mpv"
+	"github.com/bradsheets/timeblaster/internal/screen"
+	"github.com/bradsheets/timeblaster/internal/web"
 )
 
 // Raw readings for the mode knob's two halves.
@@ -228,4 +232,23 @@ func TestASingleTapShowsStandbyFromTheGuide(t *testing.T) {
 		h.clock.Advance(250 * time.Millisecond)
 		return activeMode(h) == config.ModeTV && h.app.media.ShowingNoChannelScreen()
 	})
+}
+
+func TestTheAppPicksAnAmbienceChannelInAmbienceModeOnly(t *testing.T) {
+	h := ambienceHarness(t)
+	h.app.router.PotReport(input.PotChannel, 400)
+	waitFor(t, "a TV channel", func() bool { return h.app.media.Current() != nil })
+	if err := h.app.SelectAmbience(context.Background(), 2); !errors.Is(err, screen.ErrInactive) {
+		t.Errorf("in TV mode: %v, want ErrInactive", err)
+	}
+
+	h.app.router.PotReport(input.PotMode, modeKnobAmbience)
+	waitFor(t, "ambience", func() bool { return lastLoad(h) == "fire.mp4" })
+	if err := h.app.SelectAmbience(context.Background(), 2); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "ambience channel 2", func() bool { return lastLoad(h) == "1.mp4" })
+	if err := h.app.SelectAmbience(context.Background(), 7); !errors.Is(err, web.ErrNoSuchAmbience) {
+		t.Errorf("a missing channel: %v", err)
+	}
 }

@@ -468,6 +468,44 @@ func (s *Server) handleSelectChannel(w http.ResponseWriter, r *http.Request) {
 // than overriding it.
 const errOtherMode = "The Timeblaster is not in TV mode. Turn the mode knob to TV to change channels."
 
+// errNotAmbience is the answer to picking an ambience channel while the TV
+// shows something else: ambience is chosen with the mode knob.
+const errNotAmbience = "The Timeblaster is not in Ambience mode. Turn the mode knob to Ambience to change ambience channels."
+
+func (s *Server) handleSelectAmbience(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Number int `json:"number"`
+	}
+	if err := decodeBody(w, r, &body); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if body.Number <= 0 {
+		writeError(w, http.StatusBadRequest, "an ambience channel number is required")
+		return
+	}
+	if s.deps.Ambience == nil {
+		writeError(w, http.StatusConflict, errNotAmbience)
+		return
+	}
+	ctx, cancel := reqContext(r, 20*time.Second)
+	defer cancel()
+	if err := s.deps.Ambience.SelectAmbience(ctx, body.Number); err != nil {
+		switch {
+		case errors.Is(err, screen.ErrInactive):
+			writeError(w, http.StatusConflict, errNotAmbience)
+		case errors.Is(err, ErrNoSuchAmbience):
+			writeError(w, http.StatusNotFound, "no such ambience channel")
+		default:
+			writeError(w, http.StatusBadGateway, "could not start that ambience channel", err.Error())
+		}
+		return
+	}
+	// Like a TV channel chosen here, it holds until the channel knob is next
+	// moved.
+	writeJSON(w, http.StatusOK, map[string]any{"number": body.Number, "overridden_by_knob": true})
+}
+
 func (s *Server) handleClearChannel(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := reqContext(r, 20*time.Second)
 	defer cancel()

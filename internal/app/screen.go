@@ -12,6 +12,7 @@ import (
 	"github.com/bradsheets/timeblaster/internal/screen"
 	"github.com/bradsheets/timeblaster/internal/state"
 	"github.com/bradsheets/timeblaster/internal/storage"
+	"github.com/bradsheets/timeblaster/internal/web"
 )
 
 // This file is the policy for the two knobs that decide what is on the
@@ -161,6 +162,25 @@ func (a *App) ModeChanged(from, to screen.Mode) {
 	a.publish(state.NewEvent(state.EventScreenChanged, map[string]any{
 		"mode": to.ID(), "title": to.Title(),
 	}))
+}
+
+// SelectAmbience plays an ambience channel chosen in the companion app. Only
+// while ambience is on screen: the mode knob chooses the mode. Like a TV
+// channel chosen in the app, it holds until the channel knob is next moved,
+// and it goes through the screen's queue, as the knob does.
+func (a *App) SelectAmbience(_ context.Context, number int) error {
+	if a.screen == nil || a.ambience == nil || a.screen.Active().ID() != config.ModeAmbience {
+		return screen.ErrInactive
+	}
+	for i, ch := range a.ambience.Channels() {
+		if ch.Number == number {
+			a.noteActivity()
+			a.log.Info("ambience channel chosen in the app", "number", number, "name", ch.Name)
+			a.screen.Request(a.screen.Index(config.ModeAmbience), i)
+			return nil
+		}
+	}
+	return web.ErrNoSuchAmbience
 }
 
 // AmbienceChannelsChanged follows ambience folders being added or removed.

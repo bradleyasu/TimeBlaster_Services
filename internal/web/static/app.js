@@ -808,13 +808,20 @@
         dir + '/ch1, ' + dir + '/ch2, and so on.'));
       return;
     }
-    $('tv-hint').textContent = (active ? '' : 'Turn the MODE knob to Ambience to play these. ') +
-      'The CHANNEL knob picks an ambience channel. Add more as numbered folders in ' + dir + '.';
+    $('tv-hint').textContent = (active
+      ? 'Tap one to play it. The CHANNEL knob is in charge: a choice here holds until the knob is next moved. '
+      : 'Turn the MODE knob to Ambience to play these. ') +
+      'Add more as numbered folders in ' + dir + '.';
 
+    // Tappable only while ambience is on screen: the mode knob chooses the mode.
     channels.forEach(function (c) {
       var sub = c.shuffle ? 'Shuffled videos' : 'Looping videos';
       list.appendChild(channelRow(String(c.number), c.name || ('Ambience ' + c.number), sub,
-        String(c.number) === playing, false, null));
+        String(c.number) === playing, active, function () {
+          api('POST', 'api/ambience/select', { number: c.number })
+            .then(function () { toast(c.name || ('Ambience ' + c.number)); return refresh(); })
+            .catch(fail);
+        }));
     });
   }
 

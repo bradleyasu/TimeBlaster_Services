@@ -69,6 +69,17 @@ type MediaService interface {
 	Artwork(ctx context.Context, src string) ([]byte, error)
 }
 
+// AmbienceService picks an ambience channel, while ambience is on screen.
+type AmbienceService interface {
+	// SelectAmbience plays the ambience channel with this number. It returns
+	// screen.ErrInactive when ambience is not on screen, and
+	// ErrNoSuchAmbience when there is no such channel.
+	SelectAmbience(ctx context.Context, number int) error
+}
+
+// ErrNoSuchAmbience is returned for an ambience channel that does not exist.
+var ErrNoSuchAmbience = errors.New("no such ambience channel")
+
 // HardwareService is the Nano link as the API sees it.
 type HardwareService interface {
 	Status() hardware.Status
@@ -164,6 +175,8 @@ type Deps struct {
 	Firmware FirmwareService
 	// Setup reports Wi-Fi setup mode. May be nil.
 	Setup SetupModeService
+	// Ambience picks ambience channels. May be nil, which refuses.
+	Ambience AmbienceService
 	// WebSocket is the hub handler, mounted at /api/ws.
 	WebSocket http.Handler
 	Logger    *slog.Logger
@@ -243,6 +256,7 @@ func (s *Server) routes() (http.Handler, error) {
 	mux.HandleFunc("POST /api/channels/refresh", s.handleRefreshChannels)
 	mux.HandleFunc("POST /api/channels/select", s.handleSelectChannel)
 	mux.HandleFunc("POST /api/channels/clear", s.handleClearChannel)
+	mux.HandleFunc("POST /api/ambience/select", s.handleSelectAmbience)
 
 	// Settings.
 	mux.HandleFunc("GET /api/settings", s.handleGetSettings)

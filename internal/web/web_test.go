@@ -19,6 +19,7 @@ import (
 	"github.com/bradsheets/timeblaster/internal/ersatztv"
 	"github.com/bradsheets/timeblaster/internal/hardware"
 	"github.com/bradsheets/timeblaster/internal/media"
+	"github.com/bradsheets/timeblaster/internal/screen"
 	"github.com/bradsheets/timeblaster/internal/state"
 	"github.com/bradsheets/timeblaster/internal/wifi"
 )
@@ -349,6 +350,27 @@ type fixture struct {
 	wifi     *wifi.FakeManager
 	settings *fakeSettings
 	firmware *fakeFirmware
+	ambience *fakeAmbience
+}
+
+// fakeAmbience plays ambience channels 1 to 3, while active.
+type fakeAmbience struct {
+	mu       sync.Mutex
+	active   bool
+	selected int
+}
+
+func (f *fakeAmbience) SelectAmbience(_ context.Context, number int) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	switch {
+	case !f.active:
+		return screen.ErrInactive
+	case number < 1 || number > 3:
+		return ErrNoSuchAmbience
+	}
+	f.selected = number
+	return nil
 }
 
 func newFixture(t *testing.T, seed ...alarm.Alarm) *fixture {
@@ -368,12 +390,13 @@ func newFixture(t *testing.T, seed ...alarm.Alarm) *fixture {
 		wifi:     wifi.NewFakeManager(),
 		settings: &fakeSettings{settings: Settings{Timezone: "UTC", DisplayOn: true, DefaultSoundID: "alarm1"}},
 		firmware: &fakeFirmware{status: FirmwareStatus{Running: "0123abc", Available: "abc1234", UpdateAvailable: true}},
+		ambience: &fakeAmbience{},
 	}
 
 	srv, err := NewServer(cfg.Web, Deps{
 		Config: cfg, Alarms: f.alarms, Audio: f.audio, Media: f.media,
 		Hardware: &fakeHardware{connected: true}, Inputs: fakeInputs{},
-		WiFi: f.wifi, Settings: f.settings, Snapshots: &fakeSnapshots{}, Firmware: f.firmware,
+		WiFi: f.wifi, Settings: f.settings, Snapshots: &fakeSnapshots{}, Firmware: f.firmware, Ambience: f.ambience,
 		Logger: testLogger(), Version: "test",
 	})
 	if err != nil {

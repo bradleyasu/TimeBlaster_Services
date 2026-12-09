@@ -128,8 +128,10 @@ would immediately be overridden.
 | `POST` | `/api/channels/select` | `{"number": "3"}`. `404` for an unknown channel |
 | `POST` | `/api/channels/clear` | Show the standby image |
 | `POST` | `/api/channels/refresh` | Re-read the channel list now (`202`) |
+| `POST` | `/api/ambience/select` | `{"number": 2}`. Plays an ambience channel; `409` unless the mode knob has the TV on Ambience, `404` for an unknown channel |
+| `GET` | `/api/artwork?src=…` | A poster or still the guide links to, fetched from ErsatzTV. Only ErsatzTV's `/iptv/artwork/` paths; `400` for anything else |
 
-A software channel selection holds only until the knob is next moved; the
+A software channel selection, TV or ambience, holds only until the knob is next moved; the
 response says so, because the channel knob is an absolute-position control and the
 app should not appear to have failed when the knob later wins.
 
