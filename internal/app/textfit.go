@@ -76,3 +76,14 @@ func shorten(face string, size, width float64, s string) string {
 	out := strings.TrimRight(string(r), " ,:;-–·")
 	return out + "…"
 }
+
+// fitSize is the largest size from max down to min, in steps of two, at which
+// s fits in width; min if none does.
+func fitSize(face string, max, min int, width float64, s string) int {
+	for size := max; size > min; size -= 2 {
+		if textWidth(face, float64(size), s) <= width {
+			return size
+		}
+	}
+	return min
+}

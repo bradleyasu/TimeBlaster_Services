@@ -203,7 +203,10 @@ func cardASS(b *strings.Builder, in standbyInfo) {
 	} else {
 		cardText(b, 4, colX, y, "Inter-Bold", 22, assAccent, shorten("Inter-Bold", 22, colW, laterLabel(c.Kind)))
 	}
-	cardText(b, 4, colX, 368, "SpaceGrotesk-Medium", 36, assText, shorten("SpaceGrotesk-Medium", 36, colW, c.When))
+	// The headline: a size smaller, then smaller again, before it is cut
+	// short -- "Tomorrow from 2:00 PM" is longer than most.
+	size := fitSize("SpaceGrotesk-Medium", 36, 28, colW, c.When)
+	cardText(b, 4, colX, 368, "SpaceGrotesk-Medium", size, assText, shorten("SpaceGrotesk-Medium", float64(size), colW, c.When))
 
 	// The channel, as a chip.
 	chip := "Ch " + c.Channel

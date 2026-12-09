@@ -470,3 +470,13 @@ func TestNoChannelGetsMoreThanTwoLaterCards(t *testing.T) {
 		t.Errorf("cards: %v", got)
 	}
 }
+
+func TestALongHeadlineShrinksToFit(t *testing.T) {
+	if got := fitSize("SpaceGrotesk-Medium", 36, 28, colW, "Tonight 9:00 PM"); got != 36 {
+		t.Errorf("a short headline: size %d, want 36", got)
+	}
+	got := fitSize("SpaceGrotesk-Medium", 36, 28, colW, "Tomorrow from 2:00 PM")
+	if got >= 36 || textWidth("SpaceGrotesk-Medium", float64(got), "Tomorrow from 2:00 PM") > colW {
+		t.Errorf("a marathon's headline: size %d does not fit", got)
+	}
+}
