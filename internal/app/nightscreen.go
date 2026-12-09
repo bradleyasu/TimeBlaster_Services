@@ -29,8 +29,8 @@ const (
 	nightAlarmBase, nightAlarmSize = 196, 26
 	// The card's poster, and its three lines beside it.
 	nightPosterX, nightPosterY, nightPosterW, nightPosterH, nightPosterR = 4, 236, 100, 150, 10
-	nightTextX                                                         = nightPosterX + nightPosterW + 22
-	nightLabelBase, nightTitleBase, nightMetaBase                      = 265, 306, 344
+	nightTextX                                                           = nightPosterX + nightPosterW + 22
+	nightLabelBase, nightTitleBase, nightMetaBase                        = 265, 306, 344
 )
 
 // nightDriftPeriod is how long the group takes to go once around its path.
