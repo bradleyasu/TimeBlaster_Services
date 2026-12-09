@@ -670,7 +670,11 @@
     $('editor').hidden = false;
   }
 
-  function closeEditor() { $('editor').hidden = true; editing = null; }
+  function closeEditor() {
+    $('editor').hidden = true;
+    editing = null;
+    stopPreview(); // a preview started from the editor goes with it
+  }
 
   function saveAlarm() {
     var time = editorTime();
@@ -720,12 +724,76 @@
     }).then(refresh).catch(fail);
   }
 
+  // A preview plays on the alarm speaker. While one does, its play button
+  // becomes a stop button; previewing is the sound playing, or null. The
+  // device stops a preview on its own after a minute or when the sound ends,
+  // so the app checks while one plays and puts the play button back.
+  var previewing = null;
+  var previewPoll = null;
+  var PLAY_ICON = '<svg viewBox="0 0 24 24" width="14" height="14"><path class="fill" d="M7 4v16l13-8z"></path></svg>';
+  var STOP_ICON = '<svg viewBox="0 0 24 24" width="14" height="14"><rect class="fill" x="6" y="6" width="12" height="12" rx="2"></rect></svg>';
+
+  // previewID is the sound a preview of id plays: an empty id, "the default
+  // sound", resolves to it.
+  function previewID(id) {
+    return id || (savedSettings && savedSettings.default_sound_id) || (sounds[0] && sounds[0].id) || '';
+  }
+
   function previewSound(id) {
-    if (!id) id = (savedSettings && savedSettings.default_sound_id) || (sounds[0] && sounds[0].id);
+    id = previewID(id);
     if (!id) { toast('There are no alarm sounds to preview.'); return; }
     api('POST', 'api/sounds/' + encodeURIComponent(id) + '/preview')
-      .then(function () { toast('Playing ' + soundName(id) + ' on the alarm speaker'); })
+      .then(function () {
+        setPreviewing(id);
+        toast('Playing ' + soundName(id) + ' on the alarm speaker');
+      })
       .catch(fail);
+  }
+
+  function stopPreview() {
+    if (previewing === null) return;
+    setPreviewing(null);
+    api('POST', 'api/sounds/preview/stop').catch(fail);
+  }
+
+  // togglePreview is what a preview button does: play, or stop what it is
+  // already playing.
+  function togglePreview(id) {
+    if (previewing !== null && previewing === previewID(id)) stopPreview();
+    else previewSound(id);
+  }
+
+  function setPreviewing(id) {
+    previewing = id;
+    clearInterval(previewPoll);
+    previewPoll = null;
+    if (id !== null) {
+      var started = Date.now();
+      previewPoll = setInterval(function () {
+        // A preview lasts a minute at most; stop asking well after that.
+        if (Date.now() - started > 90000) { setPreviewing(null); return; }
+        api('GET', 'api/state').then(function (s) {
+          if (previewing !== null && !(s && s.audio && s.audio.playing)) setPreviewing(null);
+        }).catch(function () { /* try again next time */ });
+      }, 1000);
+    }
+    renderPreviewButtons();
+  }
+
+  // renderPreviewButtons shows play or stop on each preview button: the
+  // editor's, for the sound it has chosen, and each in the Settings list.
+  function renderPreviewButtons() {
+    var ed = $('ed-preview');
+    if (ed) setPreviewButton(ed, previewing !== null && previewing === previewID($('ed-sound').value), 'sound');
+    Array.prototype.forEach.call(document.querySelectorAll('#sound-list [data-sound]'), function (b) {
+      setPreviewButton(b, b.dataset.sound === previewing, b.dataset.name);
+    });
+  }
+
+  function setPreviewButton(btn, playing, name) {
+    btn.innerHTML = playing ? STOP_ICON : PLAY_ICON;
+    btn.classList.toggle('playing', playing);
+    btn.setAttribute('aria-label', (playing ? 'Stop ' : 'Play ') + name);
   }
 
   // --- Watch --------------------------------------------------------------
@@ -1068,9 +1136,10 @@
           '<span class="row-sub">' + escapeHTML(s.id) + (s.fallback ? ' · built in' : '') + '</span></span>';
         var btn = document.createElement('button');
         btn.className = 'round-btn accent';
-        btn.setAttribute('aria-label', 'Play ' + s.name);
-        btn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14"><path class="fill" d="M7 4v16l13-8z"></path></svg>';
-        btn.addEventListener('click', function () { previewSound(s.id); });
+        btn.dataset.sound = s.id;
+        btn.dataset.name = s.name;
+        setPreviewButton(btn, s.id === previewing, s.name);
+        btn.addEventListener('click', function () { togglePreview(s.id); });
         row.appendChild(btn);
         list.appendChild(row);
       });
@@ -1430,7 +1499,8 @@
     $('editor').addEventListener('click', function (e) {
       if (e.target === $('editor')) closeEditor();
     });
-    $('ed-preview').addEventListener('click', function () { previewSound($('ed-sound').value); });
+    $('ed-preview').addEventListener('click', function () { togglePreview($('ed-sound').value); });
+    $('ed-sound').addEventListener('change', renderPreviewButtons);
     $('ed-snooze-dec').addEventListener('click', function () { edSnooze = Math.max(0, edSnooze - 1); renderSteppers(); });
     $('ed-snooze-inc').addEventListener('click', function () { edSnooze = Math.min(SNOOZE_MAX, edSnooze + 1); renderSteppers(); });
     $('ed-autostop-dec').addEventListener('click', function () { stepAutoStop(-1); });
@@ -1467,6 +1537,7 @@
     // The timezone fires on commit -- blur or Enter -- not on every keystroke.
     $('set-timezone').addEventListener('change', function () { saveSettings(true); });
     $('btn-stop-preview').addEventListener('click', function () {
+      setPreviewing(null);
       api('POST', 'api/sounds/preview/stop').catch(fail);
     });
 
