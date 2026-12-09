@@ -84,6 +84,14 @@ type Standby struct {
 	// Featured are time slots whose shows get a "Later" card alongside the
 	// films, such as Sunday night's line-up.
 	Featured []FeaturedSlot `toml:"featured"`
+	// DimAfter is how long the standby screen stays up untouched before it
+	// dims to the night screen -- black, with a small clock and card that
+	// drift -- to spare an OLED television burn-in. Only the standby screen
+	// counts: a channel can play for hours without dimming. Zero never dims.
+	DimAfter Duration `toml:"dim_after"`
+	// DimBrightness is the night screen's brightness, as a percentage of the
+	// standby screen's.
+	DimBrightness int `toml:"dim_brightness"`
 }
 
 // FeaturedSlot is a weekly slot whose shows are worth announcing.
@@ -796,9 +804,11 @@ func Default() Config {
 		},
 		Guide: Guide{PageInterval: Dur(8 * time.Second)},
 		Standby: Standby{
-			CardInterval: Dur(6 * time.Second),
-			LaterDays:    7,
-			LaterMax:     5,
+			CardInterval:  Dur(6 * time.Second),
+			LaterDays:     7,
+			LaterMax:      5,
+			DimAfter:      Dur(30 * time.Minute),
+			DimBrightness: 80,
 		},
 		Ambience: Ambience{
 			// Not under /var/lib/timeblaster, which only the service account
@@ -1021,6 +1031,12 @@ func (c Config) Validate() error {
 	}
 	if c.Standby.LaterMax < 0 || c.Standby.LaterMax > 10 {
 		add("standby.later_max must be between 0 and 10, got %d", c.Standby.LaterMax)
+	}
+	if d := c.Standby.DimAfter.Duration; d != 0 && d < time.Minute {
+		add("standby.dim_after must be zero (never) or at least a minute")
+	}
+	if c.Standby.DimBrightness < 10 || c.Standby.DimBrightness > 100 {
+		add("standby.dim_brightness must be between 10 and 100, got %d", c.Standby.DimBrightness)
 	}
 	for i, f := range c.Standby.Featured {
 		if l := strings.TrimSpace(f.Label); l == "" || len([]rune(l)) > 20 {

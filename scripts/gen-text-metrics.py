@@ -30,6 +30,12 @@ RUNES = sorted(set(range(32, 127)) | set(range(160, 384)) | {ord(c) for c in "â€
 
 def line_height(path):
     """usWinAscent + usWinDescent over unitsPerEm, read from the font's tables."""
+    ascent, descent = win_metrics(path)
+    return ascent + descent
+
+
+def win_metrics(path):
+    """usWinAscent and usWinDescent over unitsPerEm."""
     b = open(path, "rb").read()
     tables = {}
     for i in range(struct.unpack(">H", b[4:6])[0]):
@@ -38,7 +44,7 @@ def line_height(path):
     upm = struct.unpack(">H", b[tables[b"head"] + 18:tables[b"head"] + 20])[0]
     o = tables[b"OS/2"]
     ascent, descent = struct.unpack(">HH", b[o + 74:o + 78])
-    return (ascent + descent) / upm
+    return ascent / upm, descent / upm
 
 
 def main():
@@ -66,6 +72,11 @@ def main():
               "// a font size to mean.", "var textLineHeights = map[string]float64{"]
     for face in FACES:
         lines.append(f'\t"{face}": {line_height(os.path.join(FONTS, face + ".ttf")):.4f},')
+    lines.append("}")
+    lines += ["", "// textAscents are each font's ascent in ems, the line height above the",
+              "// baseline: what places text on a baseline in libass.", "var textAscents = map[string]float64{"]
+    for face in FACES:
+        lines.append(f'\t"{face}": {win_metrics(os.path.join(FONTS, face + ".ttf"))[0]:.4f},')
     lines.append("}")
     with open(OUT, "w") as f:
         f.write("\n".join(lines) + "\n")

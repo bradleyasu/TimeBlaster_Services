@@ -73,11 +73,19 @@ type standbyInfo struct {
 	Cards  []standbyCard
 	Card   int
 	Poster posterState
+	// Dim is set once the screen has been left long enough to dim to the
+	// night screen, drawn at DimLevel (0-1) of the standby screen's
+	// brightness; see nightscreen.go.
+	Dim      bool
+	DimLevel float64
 }
 
 // standbyASS draws the live parts as ASS events. A pure function, so what the
 // screen says can be tested without a television.
 func standbyASS(in standbyInfo) string {
+	if in.Dim {
+		return nightASS(in)
+	}
 	var b strings.Builder
 	text := func(an, x, y int, font string, weight, size int, color, s string) {
 		fmt.Fprintf(&b, "{\\an%d\\pos(%d,%d)\\fn%s\\b%d\\fs%d\\c%s\\bord0\\shad0}%s\n",
@@ -376,7 +384,15 @@ func (a *App) updateStandbyInfo(ctx context.Context) {
 	a.standbyMu.Lock()
 	appeared := showing && !a.standbyShowing
 	a.standbyShowing = showing
+	if appeared {
+		// Idle time counts from when the standby screen comes up: however
+		// long a channel played before, it starts from nothing.
+		a.standbyIdleSince = a.clock.Now()
+	}
 	a.standbyMu.Unlock()
+	if a.scheduler.IsRinging() {
+		a.noteActivity() // an alarm wakes the screen, and keeps it awake
+	}
 	if appeared && a.standbyWake != nil {
 		select {
 		case a.standbyWake <- struct{}{}:
@@ -442,19 +458,42 @@ type posterOverlay struct {
 	x, y, w, h int
 }
 
-// posterGeometry places the card's poster on a screen of the given size. The
-// rest of the card is drawn on the 1920x1080 grid and scaled by mpv; the
-// poster is in real pixels, so it is scaled here to match.
+// posterGeometry places the card's poster on a screen of the given size.
 func posterGeometry(osdW, osdH int) (x, y, w, h int) {
+	return screenRect(osdW, osdH, posterX, posterY, posterW, posterH)
+}
+
+// screenRect maps a rectangle on the 1920x1080 grid onto a screen of the
+// given size. The rest of the screen is drawn on that grid and scaled by mpv;
+// a poster is in real pixels, so it is scaled here to match.
+func screenRect(osdW, osdH, x, y, w, h int) (int, int, int, int) {
+	s, ox, oy := screenScale(osdW, osdH)
+	r := func(v float64) int { return int(math.Round(v)) }
+	return r(ox + float64(x)*s), r(oy + float64(y)*s), r(float64(w) * s), r(float64(h) * s)
+}
+
+// screenScale is how the 1920x1080 grid maps onto a screen: mpv scales it to
+// fit and centers it.
+func screenScale(osdW, osdH int) (s, ox, oy float64) {
 	if osdW <= 0 || osdH <= 0 {
 		osdW, osdH = standbyResX, standbyResY
 	}
-	s := math.Min(float64(osdW)/standbyResX, float64(osdH)/standbyResY)
-	// mpv centers a 16:9 layout on a screen of another shape.
-	ox := (float64(osdW) - standbyResX*s) / 2
-	oy := (float64(osdH) - standbyResY*s) / 2
-	r := func(v float64) int { return int(math.Round(v)) }
-	return r(ox + posterX*s), r(oy + posterY*s), r(posterW * s), r(posterH * s)
+	s = math.Min(float64(osdW)/standbyResX, float64(osdH)/standbyResY)
+	return s, (float64(osdW) - standbyResX*s) / 2, (float64(osdH) - standbyResY*s) / 2
+}
+
+// dayPosterStyle is the standby card's poster on a screen of the given size.
+func dayPosterStyle(osdW, osdH int) posterStyle {
+	s, _, _ := screenScale(osdW, osdH)
+	_, _, w, h := posterGeometry(osdW, osdH)
+	return posterStyle{w: w, h: h, radius: int(math.Round(posterR * s)), bright: 100}
+}
+
+// nightPosterStyle is the night screen's poster, dimmed to its brightness.
+func nightPosterStyle(osdW, osdH, bright int) posterStyle {
+	s, _, _ := screenScale(osdW, osdH)
+	_, _, w, h := screenRect(osdW, osdH, 0, 0, nightPosterW, nightPosterH)
+	return posterStyle{w: w, h: h, radius: int(math.Round(nightPosterR * s)), bright: bright}
 }
 
 // standbyRefresh is how often the guide behind the card is re-read while the
@@ -529,8 +568,19 @@ func (a *App) refreshStandbyGuide(ctx context.Context) {
 			}
 		}
 	}
-	_, _, w, h := posterGeometry(dims.W, dims.H)
-	a.posters.prepare(ctx, srcs, w, h, keep)
+	// Each poster in both styles, so the screen can dim or wake without
+	// waiting for one.
+	styles := []posterStyle{dayPosterStyle(dims.W, dims.H)}
+	if a.cfg.Standby.DimAfter.Duration > 0 {
+		styles = append(styles, nightPosterStyle(dims.W, dims.H, a.cfg.Standby.DimBrightness))
+	}
+	var jobs []posterJob
+	for _, src := range srcs {
+		for _, st := range styles {
+			jobs = append(jobs, posterJob{src, st})
+		}
+	}
+	a.posters.prepare(ctx, jobs, keep)
 }
 
 // forgetStandbyInfo records that the player has lost every overlay -- it was
@@ -552,6 +602,10 @@ func (a *App) standbyNow() (standbyInfo, posterOverlay) {
 		Next:     a.scheduler.Next(),
 		WiFi:     a.wifiOnline.Load(),
 	}
+	if a.standbyDimmed(info.Now) {
+		info.Dim = true
+		info.DimLevel = float64(a.cfg.Standby.DimBrightness) / 100
+	}
 
 	a.standbyMu.Lock()
 	g, osd := a.standbyGuide, a.standbyOSD
@@ -568,10 +622,16 @@ func (a *App) standbyNow() (standbyInfo, posterOverlay) {
 	info.Card = int((info.Now.UnixNano() / int64(interval)) % int64(len(info.Cards)))
 
 	x, y, w, h := posterGeometry(osd[0], osd[1])
+	style := dayPosterStyle(osd[0], osd[1])
+	if info.Dim {
+		nx, ny, nw, nh := nightPosterRect(info.Now)
+		x, y, w, h = screenRect(osd[0], osd[1], nx, ny, nw, nh)
+		style = nightPosterStyle(osd[0], osd[1], a.cfg.Standby.DimBrightness)
+	}
 	info.Poster = posterNone
 	var path string
 	if a.posters != nil {
-		path, info.Poster = a.posters.lookup(info.Cards[info.Card].Poster, w, h)
+		path, info.Poster = a.posters.lookup(info.Cards[info.Card].Poster, style)
 	}
 	if info.Poster != posterShown {
 		return info, posterOverlay{}

@@ -37,6 +37,7 @@ import (
 // What a band means belongs to the current mode: an ErsatzTV channel in TV
 // mode, an ambience folder in ambience mode.
 func (a *App) OnChannelSelect(ev input.ChannelSelect) {
+	a.noteActivity()
 	a.requestBand(ev.Band)
 }
 
@@ -53,6 +54,7 @@ func (a *App) OnVolumeChange(ev input.VolumeChange) {
 	// Each turn re-claims the display and restarts the timer, so a slow sweep
 	// tracks the knob and the clock returns once it stops.
 	if ev.Physical {
+		a.noteActivity()
 		a.flashNanoText(nanoVolumeText(ev.Percent), a.cfg.General.VolumeBanner.Duration)
 	}
 
@@ -82,6 +84,7 @@ func (a *App) OnVolumeChange(ev input.VolumeChange) {
 // companion app's switch does, and like the other knobs it is authoritative --
 // the app's choice holds only until the knob next moves.
 func (a *App) OnAudioOutputSelect(ev input.AudioOutputSelect) {
+	a.noteActivity()
 	output := config.TVAudioHDMI
 	if ev.Band == 1 {
 		output = config.TVAudioSpeaker
@@ -119,6 +122,7 @@ func nanoAudioText(output string) string {
 
 // OnButton handles the two physical buttons.
 func (a *App) OnButton(ev input.ButtonEvent) {
+	a.noteActivity()
 	switch ev.Name {
 	case protocol.ButtonAlarmOff:
 		a.handleAlarmOffButton(ev)

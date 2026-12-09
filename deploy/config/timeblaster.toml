@@ -456,6 +456,13 @@ card_interval = "6s"
 # see as far ahead as ErsatzTV publishes its guide.
 later_days = 7
 later_max = 5
+# After this long on the standby screen with no knob turned or button pressed,
+# it dims to a night screen: black, with a small clock and card that drift
+# slowly, to spare an OLED television burn-in. Only the standby screen dims; a
+# channel plays untouched for as long as it likes. "0s" never dims.
+dim_after = "30m"
+# The night screen's brightness, as a percentage of the standby screen's.
+dim_brightness = 80
 
 # Slots whose shows get a "Later" card too. Add one [[standby.featured]] block
 # per slot; a show counts if it starts within a few minutes of the time.

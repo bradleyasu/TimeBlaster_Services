@@ -100,6 +100,9 @@ type App struct {
 	standbyDrawn string
 	// standbyShowing is whether the standby screen was up at the last check.
 	standbyShowing bool
+	// standbyIdleSince is when the standby screen came up or was last
+	// touched, whichever is later; past standby.dim_after it dims.
+	standbyIdleSince time.Time
 	// standbyGuide is the schedule behind the standby card, re-read by
 	// runStandbyGuide; nil when there is none to show.
 	standbyGuide *ersatztv.Guide

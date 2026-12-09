@@ -291,7 +291,7 @@ func TestPosterBGRARoundsCornersAndPremultiplies(t *testing.T) {
 	for i := range img.Pix {
 		img.Pix[i] = 200
 	}
-	out := posterBGRA(img, 60, 90, 10)
+	out := posterBGRA(img, 60, 90, 10, 1)
 	if len(out) != 60*90*4 {
 		t.Fatalf("got %d bytes", len(out))
 	}

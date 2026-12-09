@@ -90,6 +90,7 @@ func (a *App) wantedMode() screen.Mode {
 // channel knob now lands on, so turning the mode knob never leaves the channel
 // knob pointing at nothing.
 func (a *App) OnModeSelect(ev input.ModeSelect) {
+	a.noteActivity()
 	if a.screen == nil {
 		return
 	}

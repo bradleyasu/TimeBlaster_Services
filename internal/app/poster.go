@@ -41,9 +41,22 @@ const (
 	posterMaxPixels = 4096 * 4096
 )
 
+// posterStyle is how a poster is prepared: its size in screen pixels, the
+// radius of its corners, and its brightness as a percentage. The standby card
+// and the night screen show the same poster in two styles.
+type posterStyle struct {
+	w, h, radius, bright int
+}
+
 type posterKey struct {
-	src  string
-	w, h int
+	src   string
+	style posterStyle
+}
+
+// posterJob is one poster to have ready, in one style.
+type posterJob struct {
+	src   string
+	style posterStyle
 }
 
 type posterEntry struct {
@@ -68,13 +81,13 @@ func newPosterCache(dir string, fetch func(context.Context, string) ([]byte, err
 }
 
 // lookup reports a poster's state, and its file once it is ready.
-func (c *posterCache) lookup(src string, w, h int) (string, posterState) {
-	if src == "" || w <= 0 || h <= 0 {
+func (c *posterCache) lookup(src string, style posterStyle) (string, posterState) {
+	if src == "" || style.w <= 0 || style.h <= 0 {
 		return "", posterNone
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	e, ok := c.entries[posterKey{src, w, h}]
+	e, ok := c.entries[posterKey{src, style}]
 	switch {
 	case !ok:
 		return "", posterLoading
@@ -84,13 +97,13 @@ func (c *posterCache) lookup(src string, w, h int) (string, posterState) {
 	return "", posterNone
 }
 
-// prepare makes the posters in srcs ready at w x h, and forgets the others --
-// except keep, the file on screen now, which mpv still has mapped.
-func (c *posterCache) prepare(ctx context.Context, srcs []string, w, h int, keep string) {
+// prepare makes the posters in jobs ready, and forgets the others -- except
+// keep, the file on screen now, which mpv still has mapped.
+func (c *posterCache) prepare(ctx context.Context, jobs []posterJob, keep string) {
 	want := map[posterKey]bool{}
-	for _, src := range srcs {
-		if src != "" {
-			want[posterKey{src, w, h}] = true
+	for _, j := range jobs {
+		if j.src != "" && j.style.w > 0 && j.style.h > 0 {
+			want[posterKey{j.src, j.style}] = true
 		}
 	}
 
@@ -129,7 +142,9 @@ func (c *posterCache) prepare(ctx context.Context, srcs []string, w, h int, keep
 
 func (c *posterCache) make(ctx context.Context, k posterKey) (string, error) {
 	sum := sha1.Sum([]byte(k.src))
-	path := filepath.Join(c.dir, fmt.Sprintf("%s-%dx%d.bgra", hex.EncodeToString(sum[:8]), k.w, k.h))
+	st := k.style
+	path := filepath.Join(c.dir, fmt.Sprintf("%s-%dx%d-r%d-b%d.bgra",
+		hex.EncodeToString(sum[:8]), st.w, st.h, st.radius, st.bright))
 	if _, err := os.Stat(path); err == nil {
 		return path, nil
 	}
@@ -151,8 +166,11 @@ func (c *posterCache) make(ctx context.Context, k posterKey) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("poster %s: %w", k.src, err)
 	}
-	radius := float64(posterR) * float64(k.h) / float64(posterH)
-	data := posterBGRA(img, k.w, k.h, radius)
+	bright := 1.0
+	if st.bright > 0 && st.bright < 100 {
+		bright = float64(st.bright) / 100
+	}
+	data := posterBGRA(img, st.w, st.h, float64(st.radius), bright)
 
 	if err := os.MkdirAll(c.dir, 0o700); err != nil {
 		return "", err
@@ -178,8 +196,9 @@ func (c *posterCache) make(ctx context.Context, k posterKey) (string, error) {
 }
 
 // posterBGRA scales img to fill w x h, cropping the excess evenly, rounds its
-// corners, and returns it as mpv's overlay format: premultiplied BGRA.
-func posterBGRA(img image.Image, w, h int, radius float64) []byte {
+// corners, dims it to bright (0-1), and returns it as mpv's overlay format:
+// premultiplied BGRA.
+func posterBGRA(img image.Image, w, h int, radius, bright float64) []byte {
 	b := img.Bounds()
 	src := image.NewRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
 	draw.Draw(src, src.Bounds(), img, b.Min, draw.Src)
@@ -198,9 +217,9 @@ func posterBGRA(img image.Image, w, h int, radius float64) []byte {
 			r, g, bl := bilinear(src, fx, fy)
 			a := cornerCoverage(float64(x)+0.5, float64(y)+0.5, float64(w), float64(h), radius)
 			i := (y*w + x) * 4
-			out[i] = byte(bl*a + 0.5)
-			out[i+1] = byte(g*a + 0.5)
-			out[i+2] = byte(r*a + 0.5)
+			out[i] = byte(bl*bright*a + 0.5)
+			out[i+1] = byte(g*bright*a + 0.5)
+			out[i+2] = byte(r*bright*a + 0.5)
 			out[i+3] = byte(255*a + 0.5)
 		}
 	}

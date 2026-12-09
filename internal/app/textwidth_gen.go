@@ -190,3 +190,13 @@ var textLineHeights = map[string]float64{
 	"SpaceGrotesk-Medium": 1.4420,
 	"SpaceGrotesk-Bold":   1.4420,
 }
+
+// textAscents are each font's ascent in ems, the line height above the
+// baseline: what places text on a baseline in libass.
+var textAscents = map[string]float64{
+	"Inter-Regular":       0.9688,
+	"Inter-Medium":        0.9688,
+	"Inter-Bold":          0.9688,
+	"SpaceGrotesk-Medium": 1.1500,
+	"SpaceGrotesk-Bold":   1.1500,
+}
