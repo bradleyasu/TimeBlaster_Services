@@ -528,6 +528,7 @@
           .catch(fail);
       } else {
         guideChannel = c.channel;
+        guideTarget = new Date(c.start).getTime();
         selectTab('guide');
       }
     });
@@ -1180,6 +1181,16 @@
       chips.appendChild(chip);
     });
 
+    // Keep the chosen channel's chip in view: a Later card, or the TV, can
+    // choose one that is off the end of the row.
+    var active = chips.querySelector('.chip.active');
+    if (active && chips.clientWidth) {
+      var left = active.offsetLeft - chips.offsetLeft, right = left + active.offsetWidth;
+      if (left < chips.scrollLeft + 20 || right > chips.scrollLeft + chips.clientWidth - 20) {
+        chips.scrollLeft = left - 20;
+      }
+    }
+
     var chan = channels.filter(function (c) { return c.number === guideChannel; })[0];
     var progs = (chan && chan.programs) || [];
     if (!progs.length) {
@@ -1208,7 +1219,7 @@
         html += '<div class="guide-day">' + escapeHTML(day) + '</div>';
         lastDay = day;
       }
-      html += '<div class="guide-row' + (on ? ' now' : '') + '">' +
+      html += '<div class="guide-row' + (on ? ' now' : '') + '" data-start="' + start.getTime() + '">' +
         '<div class="guide-time">' + escapeHTML(formatTime(start)) +
         (on ? '<span class="guide-badge">NOW</span>' : '') + '</div>' +
         '<div class="guide-body">' +
@@ -1244,8 +1255,31 @@
     set();
   }
 
+  // guideTarget is a program to show when the Guide next opens, as a start
+  // time in milliseconds: set by a Later card, so its tap lands on the
+  // program rather than on what is on now.
+  var guideTarget = null;
+
   function scrollGuideToNow() {
-    var onNow = $('guide-list').querySelector('.guide-row.now');
+    var list = $('guide-list');
+    if (guideTarget !== null) {
+      var target = guideTarget;
+      guideTarget = null;
+      var row = null;
+      Array.prototype.some.call(list.querySelectorAll('.guide-row'), function (r) {
+        if (Number(r.dataset.start) === target) { row = r; return true; }
+        return false;
+      });
+      if (row) {
+        row.scrollIntoView({ block: 'center' });
+        row.classList.remove('target');
+        void row.offsetWidth; // restart the glow if it is already there
+        row.classList.add('target');
+        return;
+      }
+      toast('That is further ahead than the guide shows yet');
+    }
+    var onNow = list.querySelector('.guide-row.now');
     if (onNow && onNow.scrollIntoView) onNow.scrollIntoView({ block: 'center' });
   }
 

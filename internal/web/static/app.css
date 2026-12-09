@@ -608,7 +608,13 @@ svg .fill { fill: currentColor; stroke: none; }
 .guide-head .view-head { margin-bottom: 12px; }
 
 .guide { display: flex; flex-direction: column; }
-.guide-row.now { scroll-margin-top: var(--guide-head-h, 0px); }
+.guide-row { scroll-margin-top: var(--guide-head-h, 0px); }
+/* The program a Later card opened the Guide on glows for a moment. */
+.guide-row.target { animation: guide-target 2.6s ease-out; border-radius: 12px; }
+@keyframes guide-target {
+  0%, 35% { background: var(--accent-soft); box-shadow: 0 0 0 6px var(--accent-soft); }
+  100% { background: transparent; box-shadow: 0 0 0 6px transparent; }
+}
 .guide-day {
   position: sticky; top: var(--guide-head-h, env(safe-area-inset-top)); z-index: 1;
   margin: 14px 0 2px; padding: 8px 4px;
