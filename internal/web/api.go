@@ -468,6 +468,16 @@ func (s *Server) handleSelectChannel(w http.ResponseWriter, r *http.Request) {
 // than overriding it.
 const errOtherMode = "The Timeblaster is not in TV mode. Turn the mode knob to TV to change channels."
 
+// handleWake is sent by the app when it opens or comes back to the
+// foreground: someone is using the Timeblaster, so the standby screen wakes
+// from the night screen, and the wait before it dims again starts over.
+func (s *Server) handleWake(w http.ResponseWriter, r *http.Request) {
+	if s.deps.Activity != nil {
+		s.deps.Activity.NoteActivity()
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // handleHighlights lists what is on each channel now and what is worth
 // knowing about later, for the Home tab.
 func (s *Server) handleHighlights(w http.ResponseWriter, r *http.Request) {

@@ -146,3 +146,19 @@ func TestTheNightScreenDriftsAndStaysOnScreen(t *testing.T) {
 		t.Error("moved within a second")
 	}
 }
+
+func TestOpeningTheAppWakesTheNightScreen(t *testing.T) {
+	h := newHarness(t, nil)
+	onStandby(t, h)
+	ctx := context.Background()
+	h.clock.Advance(31 * time.Minute)
+	h.app.updateStandbyInfo(ctx)
+	if !strings.Contains(drawnStandby(h), nightBlack) {
+		t.Fatal("not dimmed after 31 minutes")
+	}
+	h.app.NoteActivity()
+	h.app.updateStandbyInfo(ctx)
+	if strings.Contains(drawnStandby(h), nightBlack) {
+		t.Error("still dim after the app was opened")
+	}
+}

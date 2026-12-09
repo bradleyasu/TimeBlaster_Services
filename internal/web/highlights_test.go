@@ -44,3 +44,20 @@ func TestTheHighlightsAPI(t *testing.T) {
 		t.Errorf("guide unavailable: status %d, want 503", rec.Code)
 	}
 }
+
+type countingActivity struct{ n int }
+
+func (c *countingActivity) NoteActivity() { c.n++ }
+
+func TestOpeningTheAppWakesTheTimeblaster(t *testing.T) {
+	f := newFixture(t)
+	// Not wired: still a quiet success, so the app never shows an error for it.
+	if rec := f.do(t, http.MethodPost, "/api/wake", ""); rec.Code != http.StatusNoContent {
+		t.Errorf("no service: status %d, want 204", rec.Code)
+	}
+	act := &countingActivity{}
+	f.srv.deps.Activity = act
+	if rec := f.do(t, http.MethodPost, "/api/wake", ""); rec.Code != http.StatusNoContent || act.n != 1 {
+		t.Errorf("status %d, activity noted %d times", rec.Code, act.n)
+	}
+}

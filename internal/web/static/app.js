@@ -1989,6 +1989,10 @@
     refuseZoomGestures();
   }
 
+  function wake() {
+    api('POST', 'api/wake').catch(function () { /* the screen will just stay as it is */ });
+  }
+
   function startApp() {
     wire();
     refuseZoomGestures();
@@ -1997,6 +2001,13 @@
     refresh().then(loadSounds).then(loadSettings).then(loadAlarms);
     loadHighlights();
     $('now-strip').addEventListener('scroll', markStripDot, { passive: true });
+
+    // Opening the app, or coming back to it, counts as using the Timeblaster:
+    // it wakes the TV's night screen as a knob or button would.
+    wake();
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) wake();
+    });
     connect();
     clockTimer = setInterval(renderClock, 1000);
     // "On now" ages; keep it fresh while the app is open.

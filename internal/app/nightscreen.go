@@ -165,6 +165,10 @@ func (a *App) noteActivity() {
 	a.standbyMu.Unlock()
 }
 
+// NoteActivity is noteActivity for the companion app, which calls it when
+// it opens.
+func (a *App) NoteActivity() { a.noteActivity() }
+
 // standbyDimmed reports whether the standby screen, up and untouched since
 // idleSince, has been left long enough to dim.
 func (a *App) standbyDimmed(now time.Time) bool {

@@ -101,6 +101,12 @@ type Highlight struct {
 	Still  string `json:"still,omitempty"`
 }
 
+// ActivityService hears that someone is using the Timeblaster, which wakes
+// the standby screen from the night screen as a knob or button would.
+type ActivityService interface {
+	NoteActivity()
+}
+
 // HighlightsService lists the highlights.
 type HighlightsService interface {
 	Highlights(ctx context.Context) ([]Highlight, error)
@@ -209,6 +215,8 @@ type Deps struct {
 	// Highlights lists what is on and coming up. May be nil, which lists
 	// nothing.
 	Highlights HighlightsService
+	// Activity hears that someone opened the app. May be nil.
+	Activity ActivityService
 	// WebSocket is the hub handler, mounted at /api/ws.
 	WebSocket http.Handler
 	Logger    *slog.Logger
@@ -303,6 +311,7 @@ func (s *Server) routes() (http.Handler, error) {
 	mux.HandleFunc("GET /api/guide", s.handleGuide)
 	mux.HandleFunc("GET /api/artwork", s.handleArtwork)
 	mux.HandleFunc("GET /api/highlights", s.handleHighlights)
+	mux.HandleFunc("POST /api/wake", s.handleWake)
 	mux.HandleFunc("GET /api/wifi/status", s.handleWiFiStatus)
 	mux.HandleFunc("GET /api/wifi/networks", s.handleWiFiScan)
 	mux.HandleFunc("POST /api/wifi/setup", s.handleEnterSetup)
