@@ -153,6 +153,10 @@ type Service struct {
 	// standbyFailures counts the standby image failing to stay up since a
 	// picture last appeared, which sets how long to wait before restoring it.
 	standbyFailures int
+	// firstTuneDone records that the first channel since startup has been
+	// tuned; see warmUpFirstTune. Set before the warm-up runs, so it runs at
+	// most once whatever happens.
+	firstTuneDone bool
 	// started records that the selected channel has produced a picture since
 	// it was last loaded. Until it has, the watchdog allows it the longer
 	// start-up time rather than calling it stalled.
@@ -530,6 +534,8 @@ func (s *Service) SelectChannel(ctx context.Context, ch ersatztv.Channel) error 
 		return nil
 	}
 
+	s.warmUpFirstTune(ctx, ch)
+
 	url := s.etv.StreamURL(ch)
 
 	err := s.gate.Do(func() error {
@@ -702,6 +708,66 @@ func (s *Service) ShowingNoChannelScreen() bool {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.current == nil && s.shownImage != "" && s.shownImage == s.mpvCfg.NoChannelImage
+}
+
+// The first tune's warm-up: how long it may take in all, each check's limit,
+// and the pause between checks.
+const (
+	warmUpLimit   = 20 * time.Second
+	warmUpAttempt = 6 * time.Second
+	warmUpPause   = time.Second
+)
+
+// warmUpFirstTune holds the first channel of a start-up until ErsatzTV is
+// actually serving it, leaving the startup screen up meanwhile.
+//
+// ErsatzTV answers for its channel list a few seconds before it can stream:
+// at start it clears its working folders, and a channel asked for in that gap
+// fails ("failed to scan the segment folder"), leaving a black screen until
+// something tunes again. So the first tune checks first: each check asks for
+// the stream and sees whether it is ready, which needs nothing to have been
+// noticed earlier -- a stream that is already up passes at once. Checks are
+// bounded, and the whole wait is capped at warmUpLimit, after which the
+// channel is tuned as it always was. It happens once per start: later tunes
+// never wait.
+func (s *Service) warmUpFirstTune(ctx context.Context, ch ersatztv.Channel) {
+	s.mu.Lock()
+	first := !s.firstTuneDone
+	s.firstTuneDone = true
+	s.mu.Unlock()
+	if !first {
+		return
+	}
+
+	start := s.clock.Now()
+	for attempt := 1; ; attempt++ {
+		actx, cancel := context.WithTimeout(ctx, warmUpAttempt)
+		err := s.etv.WarmUp(actx, ch)
+		cancel()
+		if err == nil {
+			if attempt > 1 {
+				s.log.Info("ErsatzTV is serving the first channel; tuning",
+					"number", ch.Number, "checks", attempt, "waited", s.clock.Since(start).Round(100*time.Millisecond))
+			}
+			return
+		}
+		if ctx.Err() != nil {
+			return
+		}
+		if s.clock.Since(start)+warmUpPause >= warmUpLimit {
+			s.log.Warn("ErsatzTV is not serving the first channel yet; tuning anyway",
+				"number", ch.Number, "checks", attempt, "error", err)
+			return
+		}
+		s.log.Debug("ErsatzTV is not serving the first channel yet", "number", ch.Number, "error", err)
+		t := s.clock.NewTimer(warmUpPause)
+		select {
+		case <-ctx.Done():
+			t.Stop()
+			return
+		case <-t.C():
+		}
+	}
 }
 
 // standbyImage picks which static screen belongs on the television.

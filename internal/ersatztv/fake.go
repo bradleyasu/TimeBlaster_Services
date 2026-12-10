@@ -23,6 +23,10 @@ type Fake struct {
 	guideReads int
 	// artwork is served by Artwork, by request path.
 	artwork map[string][]byte
+	// WarmUpFailures is how many WarmUp calls fail before they succeed; a
+	// negative number fails them all. warmUps counts the calls.
+	WarmUpFailures int
+	warmUps        int
 }
 
 // NewFake returns a fake with the given channels.
@@ -96,6 +100,24 @@ func (f *Fake) SetGuide(x XMLTV) {
 	f.mu.Lock()
 	f.guide = x
 	f.mu.Unlock()
+}
+
+// WarmUp fails the first WarmUpFailures calls, then succeeds.
+func (f *Fake) WarmUp(context.Context, Channel) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.warmUps++
+	if f.WarmUpFailures < 0 || f.warmUps <= f.WarmUpFailures {
+		return fmt.Errorf("%w: not ready yet", ErrUnavailable)
+	}
+	return nil
+}
+
+// WarmUps reports how many times WarmUp was called.
+func (f *Fake) WarmUps() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.warmUps
 }
 
 // Artwork serves an image set with SetArtwork.

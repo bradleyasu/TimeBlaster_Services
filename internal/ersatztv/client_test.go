@@ -3,9 +3,11 @@ package ersatztv
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -310,4 +312,48 @@ func numbers(chs []Channel) []string {
 		out[i] = c.Number
 	}
 	return out
+}
+
+func TestWarmUpFollowsThePlaylistsToASegment(t *testing.T) {
+	var ready atomic.Bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/iptv/channel/5.m3u8":
+			fmt.Fprint(w, "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=2630400\n/iptv/session/5/live.m3u8\n")
+		case "/iptv/session/5/live.m3u8":
+			if !ready.Load() {
+				http.Error(w, "starting", http.StatusNotFound)
+				return
+			}
+			fmt.Fprint(w, "#EXTM3U\n#EXTINF:4.2,\nseg0.ts\n")
+		case "/iptv/session/5/seg0.ts":
+			w.Write(make([]byte, 1000))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	c, err := New(Options{BaseURL: srv.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ch := Channel{Number: "5"}
+	if err := c.WarmUp(context.Background(), ch); err == nil {
+		t.Error("a stream still starting was reported ready")
+	}
+	ready.Store(true)
+	if err := c.WarmUp(context.Background(), ch); err != nil {
+		t.Errorf("a ready stream: %v", err)
+	}
+}
+
+func TestWarmUpStaysOnTheServer(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nhttp://elsewhere.example/live.m3u8\n")
+	}))
+	defer srv.Close()
+	c, _ := New(Options{BaseURL: srv.URL})
+	if err := c.WarmUp(context.Background(), Channel{Number: "1"}); err == nil {
+		t.Error("followed a playlist off the ErsatzTV server")
+	}
 }

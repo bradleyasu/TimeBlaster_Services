@@ -88,6 +88,11 @@ type API interface {
 	// deliberately not merged with the lineup here: the caller already holds the
 	// authoritative channel list, so merging needs no second playlist fetch.
 	Guide(ctx context.Context) (XMLTV, error)
+	// WarmUp asks for a channel's stream and returns once ErsatzTV is serving
+	// it -- its playlist lists a segment, and that segment can be fetched --
+	// or with an error saying why not yet. It waits on nothing: each call is
+	// one check, bounded by ctx.
+	WarmUp(ctx context.Context, ch Channel) error
 	// Artwork fetches an image the guide refers to, such as a poster.
 	Artwork(ctx context.Context, src string) ([]byte, error)
 	// Ping reports whether the server is reachable.
@@ -201,6 +206,81 @@ func (c *Client) Guide(ctx context.Context) (XMLTV, error) {
 		return XMLTV{}, err
 	}
 	return ParseXMLTV(body)
+}
+
+// WarmUp checks that a channel's stream is ready to play: the channel's
+// playlist leads to a media playlist that lists a segment, and the segment
+// downloads. Asking for the playlist is also what starts the stream, so a cold
+// channel is warmed by the first call and ready by a later one.
+func (c *Client) WarmUp(ctx context.Context, ch Channel) error {
+	u, err := url.Parse(c.StreamURL(ch))
+	if err != nil {
+		return fmt.Errorf("ersatztv: channel %s: %w", ch.Number, err)
+	}
+	// A master playlist names a media playlist; follow it, once or twice.
+	for range 3 {
+		body, err := c.getURL(ctx, u, 1<<20)
+		if err != nil {
+			return err
+		}
+		next, isMedia := firstPlaylistEntry(string(body))
+		if next == "" {
+			return fmt.Errorf("%w: channel %s's playlist lists nothing yet", ErrUnavailable, ch.Number)
+		}
+		ref, err := url.Parse(next)
+		if err != nil {
+			return fmt.Errorf("ersatztv: channel %s: %w", ch.Number, err)
+		}
+		u = u.ResolveReference(ref)
+		if isMedia {
+			// The first segment: a few hundred kilobytes is plenty to know
+			// it is real.
+			if _, err := c.getURL(ctx, u, 256<<10); err != nil {
+				return err
+			}
+			return nil
+		}
+	}
+	return fmt.Errorf("%w: channel %s's playlists lead nowhere", ErrUnavailable, ch.Number)
+}
+
+// firstPlaylistEntry is the first URI in an HLS playlist, and whether the
+// playlist is a media playlist -- one listing segments -- rather than a master
+// playlist listing other playlists.
+func firstPlaylistEntry(body string) (string, bool) {
+	media := strings.Contains(body, "#EXTINF")
+	for _, line := range strings.Split(body, "\n") {
+		line = strings.TrimSpace(line)
+		if line != "" && !strings.HasPrefix(line, "#") {
+			return line, media
+		}
+	}
+	return "", media
+}
+
+// getURL fetches an absolute URL on the server, reading at most limit bytes:
+// a segment is only sampled, and an unexpected endless response is cut off.
+func (c *Client) getURL(ctx context.Context, u *url.URL, limit int64) ([]byte, error) {
+	if u.Host != c.base.Host {
+		return nil, fmt.Errorf("ersatztv: %s is not on the ErsatzTV server", u.Redacted())
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		return nil, fmt.Errorf("ersatztv: building request: %w", err)
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %s: %w", ErrUnavailable, u.Redacted(), err)
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, limit))
+	if err != nil {
+		return nil, fmt.Errorf("%w: reading %s: %w", ErrUnavailable, u.Redacted(), err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("%w: %s returned %s", ErrUnavailable, u.Redacted(), resp.Status)
+	}
+	return body, nil
 }
 
 // ArtworkPath is where ErsatzTV serves the posters and stills its guide links to.
