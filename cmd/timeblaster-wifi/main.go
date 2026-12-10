@@ -49,15 +49,18 @@ func run() error {
 		return nil
 	}
 
-	cfg, err := config.Load(*configPath)
-	if err != nil {
-		return fmt.Errorf("configuration: %w", err)
-	}
+	// Never fatal: this helper is the way back in -- Wi-Fi setup, power-off,
+	// restart -- so a mistake elsewhere in the shared file is reported, not
+	// allowed to stop it. See config.LoadForHelper.
+	cfg, warnings := config.LoadForHelper(*configPath)
 	if *logLevel != "" {
 		cfg.Logging.Level = *logLevel
 	}
 
 	log := logging.New(logging.Options{Level: cfg.Logging.Level, Format: cfg.Logging.Format})
+	for _, w := range warnings {
+		log.Warn("configuration: " + w)
+	}
 
 	if os.Geteuid() != 0 && !*allowNonRoot {
 		return errors.New("timeblaster-wifi must run as root " +
@@ -80,7 +83,7 @@ func run() error {
 	server.EnableFirmwareFlashing(cfg.Firmware,
 		system.ExecRunner{Timeout: cfg.Firmware.FlashTimeout.Duration})
 
-	err = server.Listen(ctx)
+	err := server.Listen(ctx)
 	if errors.Is(err, context.Canceled) {
 		log.Info("timeblaster-wifi stopped")
 		return nil

@@ -364,3 +364,78 @@ func TestVideoModeAcceptsPlainModesAndEmpty(t *testing.T) {
 		}
 	}
 }
+
+func TestTheHelperLoadsItsOwnSettings(t *testing.T) {
+	path := writeConfig(t, `
+[general]
+hostname = "bedroom-blaster"
+
+[wifi]
+setup_ssid = "Blaster-Setup"
+`)
+	cfg, warnings := LoadForHelper(path)
+	if len(warnings) != 0 {
+		t.Errorf("warnings for a good file: %v", warnings)
+	}
+	if cfg.WiFi.SetupSSID != "Blaster-Setup" || cfg.General.Hostname != "bedroom-blaster" {
+		t.Errorf("settings not applied: %q %q", cfg.WiFi.SetupSSID, cfg.General.Hostname)
+	}
+}
+
+func TestTheHelperSurvivesMistakesElsewhereInTheFile(t *testing.T) {
+	// An unknown key, and a bad value in a section the helper never uses: the
+	// daemon refuses this file, the helper only warns and carries on.
+	path := writeConfig(t, `
+[wifi]
+setup_ssid = "Blaster-Setup"
+
+[standby]
+dim_afer = "30m"
+dim_brightness = 500
+`)
+	if _, err := Load(path); err == nil {
+		t.Fatal("the daemon's Load accepted a file with an unknown key and a bad value")
+	}
+	cfg, warnings := LoadForHelper(path)
+	if cfg.WiFi.SetupSSID != "Blaster-Setup" {
+		t.Errorf("the helper lost its own setting: %q", cfg.WiFi.SetupSSID)
+	}
+	joined := strings.Join(warnings, "\n")
+	for _, want := range []string{"standby.dim_afer", "dim_brightness"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("no warning about %s in:\n%s", want, joined)
+		}
+	}
+}
+
+func TestTheHelperFallsBackWhenItsOwnSectionIsBad(t *testing.T) {
+	path := writeConfig(t, `
+[general]
+hostname = "bedroom-blaster"
+
+[wifi]
+setup_ssid = ""
+`)
+	cfg, warnings := LoadForHelper(path)
+	def := Default()
+	if cfg.WiFi.SetupSSID != def.WiFi.SetupSSID || cfg.WiFi.HelperSocket != def.WiFi.HelperSocket {
+		t.Errorf("a bad [wifi] was used: %+v", cfg.WiFi)
+	}
+	if cfg.General.Hostname != "bedroom-blaster" {
+		t.Error("a good part was thrown away with the bad one")
+	}
+	if len(warnings) == 0 || !strings.Contains(strings.Join(warnings, "\n"), "[wifi]") {
+		t.Errorf("warnings: %v", warnings)
+	}
+	if err := cfg.Validate(); err != nil {
+		t.Errorf("the helper's configuration is not valid: %v", err)
+	}
+}
+
+func TestTheHelperRunsOnDefaultsWhenTheFileWillNotParse(t *testing.T) {
+	path := writeConfig(t, "[wifi\nsetup_ssid = \"oops\n")
+	cfg, warnings := LoadForHelper(path)
+	if cfg.WiFi != Default().WiFi || len(warnings) != 1 {
+		t.Errorf("cfg.WiFi %+v, warnings %v", cfg.WiFi, warnings)
+	}
+}

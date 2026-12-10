@@ -888,6 +888,78 @@ func Load(path string) (Config, error) {
 	return cfg, nil
 }
 
+// LoadForHelper reads the configuration for the privileged network helper,
+// which must never refuse to start: it is the way back in -- Wi-Fi setup mode,
+// power-off, restart -- so a typo in a part of the file it does not even use
+// must not take it down.
+//
+// It checks only the settings the helper uses: [wifi], [firmware], [logging],
+// and general.hostname and web.listen_address, which make the app link setup
+// mode shows. A section of those with a bad value falls back to the defaults;
+// anything wrong elsewhere -- unknown keys, bad values -- is only reported; and
+// a file that cannot be read or parsed at all leaves the defaults throughout.
+// The warnings say what was set aside. Load stays strict for the daemon, which
+// is where such mistakes should be noticed.
+func LoadForHelper(path string) (Config, []string) {
+	def := Default()
+	if path == "" {
+		return def, nil
+	}
+	b, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return def, nil
+	}
+	if err != nil {
+		return def, []string{fmt.Sprintf("could not read %s (%v); using the built-in defaults", path, err)}
+	}
+	parsed := Default()
+	md, err := toml.Decode(string(b), &parsed)
+	if err != nil {
+		return def, []string{fmt.Sprintf("could not parse %s (%v); using the built-in defaults", path, err)}
+	}
+
+	var warnings []string
+	if undecoded := md.Undecoded(); len(undecoded) > 0 {
+		keys := make([]string, 0, len(undecoded))
+		for _, k := range undecoded {
+			keys = append(keys, k.String())
+		}
+		warnings = append(warnings, fmt.Sprintf("%s contains keys this helper does not know, ignored: %s",
+			path, strings.Join(keys, ", ")))
+	}
+
+	// Each of the helper's own parts is taken from the file only if it is
+	// valid on its own, against defaults that are.
+	cfg := Default()
+	parts := []struct {
+		name string
+		take func(dst *Config)
+	}{
+		{"wifi", func(dst *Config) { dst.WiFi = parsed.WiFi }},
+		{"firmware", func(dst *Config) { dst.Firmware = parsed.Firmware }},
+		{"logging", func(dst *Config) { dst.Logging = parsed.Logging }},
+		{"general.hostname and web.listen_address", func(dst *Config) {
+			dst.General.Hostname = parsed.General.Hostname
+			dst.Web.ListenAddress = parsed.Web.ListenAddress
+		}},
+	}
+	for _, part := range parts {
+		trial := Default()
+		part.take(&trial)
+		if err := trial.Validate(); err != nil {
+			warnings = append(warnings, fmt.Sprintf("[%s] in %s is not valid (%v); using its defaults", part.name, path, err))
+			continue
+		}
+		part.take(&cfg)
+	}
+
+	// Anything else wrong is the daemon's to refuse; here it is only noted.
+	if err := parsed.Validate(); err != nil {
+		warnings = append(warnings, fmt.Sprintf("%s has problems outside the helper's settings, ignored here: %v", path, err))
+	}
+	return cfg, warnings
+}
+
 // Validate checks every field that a consumer would otherwise have to re-check.
 func (c Config) Validate() error {
 	var errs []error
