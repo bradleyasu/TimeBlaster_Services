@@ -69,6 +69,14 @@ FALLBACK_TEXT = {
 # after MAX_ANIMATE however the boot is going: a boot that long has a problem
 # that animation will not help.
 MPV_SOCKET = "/run/timeblaster/mpv-tv.sock"
+
+# How long to wait at boot for the display driver's own framebuffer. The splash
+# starts as the driver is still setting up -- a tenth of a second or two before
+# its framebuffer appears -- and early on /dev/fb0 is the bootloader's simple
+# framebuffer, which the driver's replaces (blank) moments later. Painting
+# either too early leaves a black screen. Bounded, and short: the splash runs
+# before basic.target, so a TV that never answers must not hold up the boot.
+FRAMEBUFFER_WAIT = 5.0
 HANDOVER_GRACE = 3.0
 MAX_ANIMATE = 300.0
 
@@ -128,6 +136,32 @@ def quiet_tty(number):
     except OSError:
         # Not fatal: the framebuffer write below covers the screen anyway.
         pass
+
+
+def framebuffer_driver(device):
+    """The driver behind a framebuffer: "vc4drmfb", "simple", or "" if none."""
+    try:
+        with open(f"/sys/class/graphics/{device}/name") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def wait_for_display(device, wait):
+    """The framebuffer's geometry once the display driver's own is up.
+
+    Checked every 50 ms for at most `wait` seconds; whatever there is then --
+    the simple framebuffer, or nothing -- is what the caller gets, so a boot
+    never waits longer than that for a screen that is not coming.
+    """
+    deadline = time.monotonic() + wait
+    while True:
+        geometry = framebuffer_geometry(device)
+        if geometry is not None and "simple" not in framebuffer_driver(device):
+            return geometry
+        if time.monotonic() >= deadline:
+            return geometry
+        time.sleep(0.05)
 
 
 # --- Finished images --------------------------------------------------------------
@@ -263,7 +297,7 @@ def main():
         args.vt = 0
     message = args.text or FALLBACK_TEXT[screen]
 
-    geometry = framebuffer_geometry(args.device)
+    geometry = wait_for_display(args.device, 0 if args.check else FRAMEBUFFER_WAIT)
     if geometry is None:
         # A missing framebuffer is not a failure worth stopping a boot over. Say
         # so clearly -- it will be in the journal -- and leave the screen alone
