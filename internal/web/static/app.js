@@ -174,7 +174,23 @@
     offlineTimer = setTimeout(function () { offlineTimer = null; showOffline(); }, wait);
   }
 
+  // powerAction is a shutdown or restart asked for from this app, and when:
+  // the lost connection that follows is expected, and the overlay says so.
+  var powerAction = null;
+
   function showOffline() {
+    var asked = powerAction && Date.now() - powerAction.at < 10 * 60 * 1000;
+    if (asked) {
+      var restart = powerAction.kind === 'restart';
+      $('offline-title').textContent = restart ? 'Restarting the Timeblaster' : 'The Timeblaster is shutting down';
+      $('offline-body').textContent = restart
+        ? 'It will be back in about a minute, and this app reconnects on its own.'
+        : 'It is safe to unplug once the clock display goes dark. To turn it on again, unplug it and plug it back in.';
+      $('offline-seen').hidden = true;
+      $('offline').hidden = false;
+      return;
+    }
+    $('offline-title').textContent = 'Can\u2019t reach the Timeblaster';
     $('offline-seen').hidden = lastSeenAt === null;
     if (lastSeenAt !== null) {
       $('offline-seen').textContent = 'Last reached at ' + formatTime(new Date(lastSeenAt));
@@ -189,6 +205,23 @@
 
   function hideOffline() {
     $('offline').hidden = true;
+    powerAction = null; // back: whatever was asked for is done
+  }
+
+  // powerOff shuts the Timeblaster down or restarts it, once confirmed. It
+  // happens at once -- there is no hold to time, as there is on the button.
+  function powerOff(restart) {
+    var question = restart
+      ? 'Restart the Timeblaster now? The TV and the clock will be off for about a minute. Your alarms stay set.'
+      : 'Shut down the Timeblaster now? Alarms will not ring until it is turned back on, by unplugging it and plugging it back in.';
+    if (!confirm(question)) return;
+    var kind = restart ? 'restart' : 'shutdown';
+    api('POST', 'api/system/' + kind)
+      .then(function () {
+        powerAction = { kind: kind, at: Date.now() };
+        toast(restart ? 'Restarting the Timeblaster' : 'Shutting down the Timeblaster');
+      })
+      .catch(fail);
   }
 
   // retryNow gives the user something to do rather than waiting out the backoff,
@@ -1743,6 +1776,9 @@
       setPreviewing(null);
       api('POST', 'api/sounds/preview/stop').catch(fail);
     });
+
+    $('btn-restart').addEventListener('click', function () { powerOff(true); });
+    $('btn-shutdown').addEventListener('click', function () { powerOff(false); });
 
     $('btn-update-firmware').addEventListener('click', function () {
       if (!confirm('Update the clock firmware? The display and knobs will stop for about fifteen seconds while it installs. Do not unplug the Timeblaster until it finishes.')) return;

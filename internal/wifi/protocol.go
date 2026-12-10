@@ -60,6 +60,9 @@ const (
 	// OpRestartServices restarts the daemon and the helper. Like OpPowerOff it
 	// takes no arguments.
 	OpRestartServices Op = "restart_services"
+	// OpReboot restarts the whole system. Like OpPowerOff it takes no
+	// arguments.
+	OpReboot Op = "reboot"
 )
 
 // Request is one RPC call.
@@ -179,7 +182,7 @@ func (r Request) Validate() error {
 	}
 	switch r.Op {
 	case OpStatus, OpEnterSetup, OpExitSetup, OpScan, OpPing,
-		OpRemoteStatus, OpRemoteOn, OpRemoteOff, OpPowerOff, OpFlashNano, OpRestartServices:
+		OpRemoteStatus, OpRemoteOn, OpRemoteOff, OpPowerOff, OpReboot, OpFlashNano, OpRestartServices:
 		return nil
 	case OpConnect:
 		return ValidateCredentials(r.SSID, r.Passphrase)

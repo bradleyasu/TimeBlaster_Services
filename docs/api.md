@@ -130,6 +130,10 @@ would immediately be overridden.
 | `POST` | `/api/channels/refresh` | Re-read the channel list now (`202`) |
 | `POST` | `/api/ambience/select` | `{"number": 2}`. Plays an ambience channel; `409` unless the mode knob has the TV on Ambience, `404` for an unknown channel |
 | `GET` | `/api/artwork?src=…` | A poster or still the guide links to, fetched from ErsatzTV. Only ErsatzTV's `/iptv/artwork/` paths; `400` for anything else |
+| `POST` | `/api/system/restart` | Restart the Timeblaster at once (`202`). `409` while an alarm rings or the clock firmware is updating; `503` if the network helper is not running |
+| `POST` | `/api/system/shutdown` | Shut it down at once (`202`), refusing as restart does. Turn it on again by unplugging and replugging it |
+| `GET` | `/api/highlights` | The On Now and Later cards for the Home tab: the same cards as the TV's standby screen |
+| `POST` | `/api/wake` | The app is open: wakes the standby screen from the night screen (`204`) |
 
 A software channel selection, TV or ambience, holds only until the knob is next moved; the
 response says so, because the channel knob is an absolute-position control and the

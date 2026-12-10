@@ -38,7 +38,7 @@
   <section class="offline" id="offline" hidden>
     <div class="offline-inner">
       <img class="offline-mark" src="assets/icon-192.png" alt="" width="96" height="96">
-      <h1 class="offline-title">Can&rsquo;t reach the Timeblaster</h1>
+      <h1 class="offline-title" id="offline-title">Can&rsquo;t reach the Timeblaster</h1>
       <p class="offline-body" id="offline-body">
         Check that you are on the same Wi-Fi network as the Timeblaster, and that it is powered on.
       </p>
@@ -294,6 +294,14 @@
     <p class="hint">
       Reloads this app and discards anything the browser has cached, so a newly
       deployed version is picked up.
+    </p>
+
+    <div class="section-title">Power</div>
+    <button class="btn wide" id="btn-restart">Restart Timeblaster</button>
+    <button class="btn wide danger" id="btn-shutdown">Shut down Timeblaster</button>
+    <p class="hint">
+      Both happen as soon as you confirm. Your alarms stay set. After a shutdown,
+      unplug the Timeblaster and plug it back in to turn it on again.
     </p>
   </section>
 </main>

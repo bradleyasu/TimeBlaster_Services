@@ -64,3 +64,20 @@ func TestRestartServicesRunsExactlyOneFixedCommand(t *testing.T) {
 		t.Errorf("the helper would reject its own restart: %v", err)
 	}
 }
+
+func TestRebootRunsExactlySystemctlReboot(t *testing.T) {
+	runner := system.NewFakeRunner()
+	s := NewServer(config.Default().WiFi, runner, system.NewFakeClock(time.Now()), testLogger())
+
+	resp := s.handle(context.Background(), Request{Version: ProtocolVersion, Op: OpReboot})
+	if !resp.OK {
+		t.Fatalf("reboot: %+v", resp)
+	}
+	calls := runner.Calls()
+	if len(calls) != 1 || calls[0].Name != "systemctl" || !slices.Equal(calls[0].Args, []string{"reboot"}) {
+		t.Errorf("ran %+v, want exactly systemctl reboot", calls)
+	}
+	if err := (Request{Version: ProtocolVersion, Op: OpReboot}).Validate(); err != nil {
+		t.Errorf("the helper would reject its own reboot: %v", err)
+	}
+}

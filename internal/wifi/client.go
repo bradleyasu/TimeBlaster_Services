@@ -27,6 +27,8 @@ type Manager interface {
 	SetRemoteAccess(ctx context.Context, on bool) (RemoteStatus, error)
 	// PowerOff shuts the system down.
 	PowerOff(ctx context.Context) error
+	// Reboot restarts the whole system.
+	Reboot(ctx context.Context) error
 	// RestartServices restarts the daemon and the helper.
 	RestartServices(ctx context.Context) error
 	// FlashNano writes the shipped firmware to the Nano. ctx bounds it; a
@@ -156,6 +158,12 @@ func (c *Client) SetRemoteAccess(ctx context.Context, on bool) (RemoteStatus, er
 // PowerOff asks the helper to shut the system down.
 func (c *Client) PowerOff(ctx context.Context) error {
 	_, err := c.call(ctx, Request{Op: OpPowerOff})
+	return err
+}
+
+// Reboot asks the helper to restart the system.
+func (c *Client) Reboot(ctx context.Context) error {
+	_, err := c.call(ctx, Request{Op: OpReboot})
 	return err
 }
 

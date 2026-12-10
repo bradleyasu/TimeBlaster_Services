@@ -101,6 +101,20 @@ type Highlight struct {
 	Still  string `json:"still,omitempty"`
 }
 
+// PowerService shuts the Timeblaster down or restarts it, from the app. Both
+// answer at once and act a moment later, so the reply reaches the phone first.
+type PowerService interface {
+	PowerOffNow() error
+	RebootNow() error
+}
+
+// Reasons the Timeblaster will not shut down or restart from the app.
+var (
+	ErrAlarmRinging     = errors.New("an alarm is ringing")
+	ErrFirmwareUpdating = errors.New("a firmware update is running")
+	ErrNoHelper         = errors.New("the network helper is not running")
+)
+
 // ActivityService hears that someone is using the Timeblaster, which wakes
 // the standby screen from the night screen as a knob or button would.
 type ActivityService interface {
@@ -217,6 +231,9 @@ type Deps struct {
 	Highlights HighlightsService
 	// Activity hears that someone opened the app. May be nil.
 	Activity ActivityService
+	// Power shuts the Timeblaster down or restarts it. May be nil, which
+	// refuses both.
+	Power PowerService
 	// WebSocket is the hub handler, mounted at /api/ws.
 	WebSocket http.Handler
 	Logger    *slog.Logger
@@ -312,6 +329,8 @@ func (s *Server) routes() (http.Handler, error) {
 	mux.HandleFunc("GET /api/artwork", s.handleArtwork)
 	mux.HandleFunc("GET /api/highlights", s.handleHighlights)
 	mux.HandleFunc("POST /api/wake", s.handleWake)
+	mux.HandleFunc("POST /api/system/shutdown", s.handlePower(false))
+	mux.HandleFunc("POST /api/system/restart", s.handlePower(true))
 	mux.HandleFunc("GET /api/wifi/status", s.handleWiFiStatus)
 	mux.HandleFunc("GET /api/wifi/networks", s.handleWiFiScan)
 	mux.HandleFunc("POST /api/wifi/setup", s.handleEnterSetup)

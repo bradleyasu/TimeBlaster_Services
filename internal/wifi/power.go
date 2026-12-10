@@ -23,6 +23,16 @@ func (s *Server) PowerOff(ctx context.Context) error {
 	return nil
 }
 
+// Reboot restarts the whole system. As with PowerOff, the argv is fixed and the
+// request carries nothing, and systemctl queues the job and returns at once.
+func (s *Server) Reboot(ctx context.Context) error {
+	s.log.Warn("rebooting at the daemon's request")
+	if _, err := s.runner.Run(ctx, "systemctl", "reboot"); err != nil {
+		return fmt.Errorf("wifi: rebooting: %w", err)
+	}
+	return nil
+}
+
 // RestartServices restarts the Timeblaster daemon and this helper.
 //
 // Like PowerOff, the request carries no fields: the units are fixed here, so

@@ -468,6 +468,35 @@ func (s *Server) handleSelectChannel(w http.ResponseWriter, r *http.Request) {
 // than overriding it.
 const errOtherMode = "The Timeblaster is not in TV mode. Turn the mode knob to TV to change channels."
 
+// handlePower shuts the Timeblaster down, or restarts it, at once: the app has
+// already asked "are you sure?", so there is no hold to time here.
+func (s *Server) handlePower(restart bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if s.deps.Power == nil {
+			writeError(w, http.StatusServiceUnavailable, "the Timeblaster cannot be shut down or restarted from here")
+			return
+		}
+		do, word := s.deps.Power.PowerOffNow, "shut down"
+		if restart {
+			do, word = s.deps.Power.RebootNow, "restart"
+		}
+		if err := do(); err != nil {
+			switch {
+			case errors.Is(err, ErrAlarmRinging):
+				writeError(w, http.StatusConflict, "An alarm is ringing. Dismiss or snooze it first.")
+			case errors.Is(err, ErrFirmwareUpdating):
+				writeError(w, http.StatusConflict, "The clock firmware is updating. Wait for it to finish.")
+			case errors.Is(err, ErrNoHelper):
+				writeError(w, http.StatusServiceUnavailable, "The Timeblaster cannot "+word+" right now: its network helper is not running.")
+			default:
+				writeError(w, http.StatusInternalServerError, "could not "+word, err.Error())
+			}
+			return
+		}
+		writeJSON(w, http.StatusAccepted, map[string]any{"ok": true, "restart": restart})
+	}
+}
+
 // handleWake is sent by the app when it opens or comes back to the
 // foreground: someone is using the Timeblaster, so the standby screen wakes
 // from the night screen, and the wait before it dims again starts over.

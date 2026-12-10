@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 	"time"
+
+	"github.com/bradsheets/timeblaster/internal/web"
 )
 
 // shutdownAnswerDelay lets the ACCEPTED answer reach the Nano before services
@@ -54,6 +56,56 @@ func (a *App) ShutdownRequested() {
 			a.answerShutdown(false, "power off failed")
 		}
 	}()
+}
+
+// appPowerDelay lets the app's reply leave before the helper is asked: the
+// daemon is among the first things stopped, and a phone left waiting on a
+// connection that just closes shows an error rather than "Shutting down".
+const appPowerDelay = 500 * time.Millisecond
+
+// PowerOffNow shuts the Timeblaster down at the companion app's request.
+func (a *App) PowerOffNow() error { return a.powerFromApp(false) }
+
+// RebootNow restarts the Timeblaster at the companion app's request.
+func (a *App) RebootNow() error { return a.powerFromApp(true) }
+
+// powerFromApp is the app's shutdown and restart. The app asks "are you
+// sure?" first, so unlike the big red button there is no hold: it acts at
+// once, refusing only for the reasons the buttons do.
+func (a *App) powerFromApp(reboot bool) error {
+	switch {
+	case a.scheduler.IsRinging():
+		return web.ErrAlarmRinging
+	case a.firmwareUpdating():
+		// Interrupting a flash could leave the Nano half-written.
+		return web.ErrFirmwareUpdating
+	case a.wifi == nil || !a.wifi.Available():
+		return web.ErrNoHelper
+	}
+
+	what, display := "shutting down", "OFF"
+	if reboot {
+		what, display = "restarting", "rEbOOt"
+	}
+	// Loud on purpose, like the button's: the line someone reads to find out
+	// why the Timeblaster went off.
+	a.log.Warn("the companion app asked for it; " + what)
+	a.flashNanoText(display, 30*time.Second)
+
+	go func() {
+		<-a.clock.NewTimer(appPowerDelay).C()
+		ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+		defer cancel()
+		do := a.wifi.PowerOff
+		if reboot {
+			do = a.wifi.Reboot
+		}
+		if err := do(ctx); err != nil {
+			a.log.Error("could not finish "+what, "error", err)
+			a.flashNanoText("Err", 3*time.Second)
+		}
+	}()
+	return nil
 }
 
 func (a *App) answerShutdown(accepted bool, reason string) {

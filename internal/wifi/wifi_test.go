@@ -238,7 +238,7 @@ func TestRequestValidate(t *testing.T) {
 	if err := (Request{Version: 99, Op: OpStatus}).Validate(); err == nil {
 		t.Error("a version mismatch must be rejected")
 	}
-	if err := (Request{Version: ProtocolVersion, Op: "reboot"}).Validate(); err == nil {
+	if err := (Request{Version: ProtocolVersion, Op: "run_shell"}).Validate(); err == nil {
 		t.Error("an unknown operation must be rejected")
 	}
 	if err := (Request{Version: ProtocolVersion, Op: OpConnect, SSID: ""}).Validate(); err == nil {

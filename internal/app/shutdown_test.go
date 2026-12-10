@@ -9,6 +9,7 @@ import (
 
 	"github.com/bradsheets/timeblaster/internal/alarm"
 	"github.com/bradsheets/timeblaster/internal/protocol"
+	"github.com/bradsheets/timeblaster/internal/web"
 )
 
 // lastShutdownAnswer returns the most recent answer sent to the Nano.
@@ -154,5 +155,45 @@ func TestWiFiHoldStillEntersSetupAndNeverPowersOff(t *testing.T) {
 	waitFor(t, "setup mode", func() bool { return slices.Contains(h.wifi.Calls(), "enter_setup") })
 	if poweredOff(h) {
 		t.Fatal("holding the Wi-Fi button powered the Timeblaster off")
+	}
+}
+
+func TestTheAppCanShutDownAndRestartAtOnce(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		do   func(*App) error
+		want string
+	}{
+		{"shutdown", (*App).PowerOffNow, "power_off"},
+		{"restart", (*App).RebootNow, "reboot"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t, nil)
+			if err := tc.do(h.app); err != nil {
+				t.Fatal(err)
+			}
+			waitFor(t, tc.want, func() bool {
+				h.clock.Advance(100 * time.Millisecond)
+				return slices.Contains(h.wifi.Calls(), tc.want)
+			})
+		})
+	}
+}
+
+func TestTheAppWillNotShutDownWhileAnAlarmRings(t *testing.T) {
+	h := newHarness(t, nil)
+	ringAnAlarm(t, h)
+	if err := h.app.PowerOffNow(); !errors.Is(err, web.ErrAlarmRinging) {
+		t.Errorf("got %v, want ErrAlarmRinging", err)
+	}
+	if err := h.app.RebootNow(); !errors.Is(err, web.ErrAlarmRinging) {
+		t.Errorf("got %v, want ErrAlarmRinging", err)
+	}
+	for range 10 {
+		h.clock.Advance(250 * time.Millisecond)
+		time.Sleep(2 * time.Millisecond)
+	}
+	if calls := h.wifi.Calls(); slices.Contains(calls, "power_off") || slices.Contains(calls, "reboot") {
+		t.Errorf("acted anyway: %v", calls)
 	}
 }

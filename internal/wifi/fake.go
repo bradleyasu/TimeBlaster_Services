@@ -85,6 +85,17 @@ func (f *FakeManager) PowerOff(ctx context.Context) error {
 	return f.Err
 }
 
+// Reboot records the request. It reboots nothing.
+func (f *FakeManager) Reboot(context.Context) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, "reboot")
+	if f.PowerOffErr != nil {
+		return f.PowerOffErr
+	}
+	return f.Err
+}
+
 // RestartServices records the request. It restarts nothing.
 func (f *FakeManager) RestartServices(context.Context) error {
 	f.mu.Lock()
