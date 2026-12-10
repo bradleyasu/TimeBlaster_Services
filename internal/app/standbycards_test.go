@@ -480,3 +480,30 @@ func TestALongHeadlineShrinksToFit(t *testing.T) {
 		t.Errorf("a marathon's headline: size %d does not fit", got)
 	}
 }
+
+func TestEachChannelsHolidayMarathonIsItsOwnCard(t *testing.T) {
+	eve := time.Date(2026, 12, 24, 0, 0, 0, 0, cardsLoc)
+	block := func(titles ...string) []ersatztv.Program {
+		var ps []ersatztv.Program
+		for i, title := range titles {
+			ps = append(ps, film(title, eve.Add(time.Duration(i)*2*time.Hour), 110*time.Minute))
+		}
+		return ps
+	}
+	g := ersatztv.Guide{Channels: []ersatztv.GuideChannel{
+		{Number: "1", Name: "Crime TV", Programs: block("Clue", "Fargo", "Zodiac")},
+		{Number: "3", Name: "Music TV", Programs: block("Barbie", "Wicked", "Wonka")},
+		{Number: "4", Name: "Spooky TV", Programs: block("Scream", "Get Out", "Violent Night")},
+		{Number: "5", Name: "JoC TV", Programs: block("Elf", "Home Alone", "The Santa Clause")},
+	}}
+	cards := standbyCards(g, eve.Add(-5*time.Hour), standbyRules{LaterDays: 7, LaterMax: 5})
+	var got []string
+	for _, c := range cards {
+		if c.Kind == "MARATHON" && c.Title == "Christmas Marathon" {
+			got = append(got, c.Channel)
+		}
+	}
+	if strings.Join(got, ",") != "1,3,4,5" {
+		t.Errorf("Christmas Marathon cards on channels %v, want 1,3,4,5: %+v", got, cards)
+	}
+}

@@ -203,7 +203,9 @@ func laterCards(g ersatztv.Guide, now time.Time, r standbyRules, marathons []mar
 		c.Genre = "Starting with " + first.Title
 		c.When = whenText(now, first.Start.In(loc), r.Clock24h, true)
 		c.Start, c.Stop = first.Start, m.Films[len(m.Films)-1].Stop
-		all = append(all, later{first.Start, "marathon:" + strings.ToLower(m.Name), c})
+		// Keyed by channel as well: on Christmas Eve several channels each
+		// run a "Christmas Marathon", and each is its own card.
+		all = append(all, later{first.Start, "marathon:" + m.Channel.Number + ":" + strings.ToLower(m.Name), c})
 	}
 	for _, ch := range g.Channels {
 		for _, p := range ch.Programs {
