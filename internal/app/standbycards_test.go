@@ -507,3 +507,16 @@ func TestEachChannelsHolidayMarathonIsItsOwnCard(t *testing.T) {
 		t.Errorf("Christmas Marathon cards on channels %v, want 1,3,4,5: %+v", got, cards)
 	}
 }
+
+func TestAMarathonCountsEachFilmOnce(t *testing.T) {
+	eve := time.Date(2026, 12, 24, 0, 0, 0, 0, cardsLoc)
+	var ps []ersatztv.Program
+	for i, title := range []string{"Elf", "Home Alone", "Elf", "Home Alone", "The Santa Clause", "Elf"} {
+		ps = append(ps, film(title, eve.Add(time.Duration(i)*2*time.Hour), 110*time.Minute))
+	}
+	g := ersatztv.Guide{Channels: []ersatztv.GuideChannel{{Number: "5", Programs: ps}}}
+	cards := standbyCards(g, eve.Add(-5*time.Hour), standbyRules{LaterDays: 7, LaterMax: 5})
+	if len(cards) != 1 || cards[0].Meta != "3 films" {
+		t.Errorf("cards: %+v", cards)
+	}
+}

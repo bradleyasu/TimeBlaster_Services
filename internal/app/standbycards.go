@@ -199,7 +199,7 @@ func laterCards(g ersatztv.Guide, now time.Time, r standbyRules, marathons []mar
 		c := cardFor(m.Channel, first)
 		c.Kind = "MARATHON"
 		c.Title = m.Name + " Marathon"
-		c.Meta = fmt.Sprintf("%d films", len(m.Films))
+		c.Meta = fmt.Sprintf("%d films", distinctTitles(m.Films))
 		c.Genre = "Starting with " + first.Title
 		c.When = whenText(now, first.Start.In(loc), r.Clock24h, true)
 		c.Start, c.Stop = first.Start, m.Films[len(m.Films)-1].Stop
@@ -381,6 +381,16 @@ func whenText(now, t time.Time, use24, from bool) string {
 		return day + " from " + clock
 	}
 	return day + " " + clock
+}
+
+// distinctTitles counts the different films in a marathon: over two days a
+// Christmas Marathon shows each of its films two or three times.
+func distinctTitles(films []ersatztv.Program) int {
+	seen := map[string]bool{}
+	for _, f := range films {
+		seen[strings.ToLower(strings.TrimSpace(f.Title))] = true
+	}
+	return len(seen)
 }
 
 // findMarathons finds a channel's marathons: runs of back-to-back films
