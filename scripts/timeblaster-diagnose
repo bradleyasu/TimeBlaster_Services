@@ -1,0 +1,182 @@
+#!/usr/bin/env bash
+# timeblaster-diagnose: gather what is needed to diagnose a Timeblaster problem,
+# from the Raspberry Pi Connect terminal. See docs/remote-updates.md.
+#
+#   timeblaster-diagnose              report on the last 24 hours
+#   timeblaster-diagnose 3d           report on the last 3 days (2h, 30m, 7d...)
+#
+# It does two things:
+#
+#   - prints a REPORT: versions, health, the Nano link, the services, the
+#     system (disk, memory, temperature, power), and every warning and error
+#     in the window, grouped by message with a count and when it was first and
+#     last seen. It is sized to be selected and copied out of the browser
+#     terminal in one go, which is how it reaches whoever is diagnosing;
+#   - saves a full BUNDLE -- complete logs and state -- to
+#     /var/tmp/timeblaster-diagnostics-<time>.tar.gz, for anything the report
+#     does not answer.
+#
+# It only reads. Passwords and keys in the configuration are blanked in the
+# bundle, and Wi-Fi passphrases never appear in any log.
+
+set -uo pipefail
+
+WINDOW="${1:-24h}"
+if ! [[ "$WINDOW" =~ ^[0-9]+[mhd]$ ]]; then
+  echo "usage: timeblaster-diagnose [window], e.g. 24h, 3d, 30m" >&2
+  exit 2
+fi
+case "$WINDOW" in
+  *m) SINCE="-${WINDOW%m}min" ;;
+  *h) SINCE="-${WINDOW%h}h" ;;
+  *d) SINCE="-${WINDOW%d}days" ;;
+esac
+
+# The system journal and the Pi's firmware tools need root; the Pi Connect
+# shell's user has sudo, which asks for its password once, here.
+if [[ $EUID -ne 0 ]]; then
+  exec sudo "$0" "$@"
+fi
+J() { journalctl --no-pager -q "$@" 2>/dev/null; }
+
+section() { printf '\n===== %s =====\n' "$1"; }
+
+# problems summarizes the WARN and ERROR lines of a unit's log: one line per
+# distinct message, with how many times it appeared and when it was first and
+# last seen. Thousands of repeats -- 215,953 of one warning, in Dec 2026 --
+# become one line that still says how bad it was.
+problems() {
+  local unit="$1" pattern="$2" limit="${3:-25}"
+  J -u "$unit" --since "$SINCE" -o short-iso | grep -E "$pattern" | awk -v limit="$limit" '
+    {
+      t = substr($1, 1, 19)
+      line = $0
+      sub(/^[^ ]+ [^ ]+ [^ ]+ /, "", line)            # time, host, unit[pid]:
+      key = line
+      if (match(line, /msg="[^"]*"/)) {
+        key = substr(line, RSTART, RLENGTH)
+        lvl = (line ~ /level=ERROR/) ? "ERROR" : "WARN"
+        key = lvl " " key
+      } else {
+        gsub(/[0-9]+/, "#", key)                       # fold numbers so repeats group
+        key = substr(key, 1, 160)
+      }
+      if (!(key in count)) { first[key] = t; order[++n] = key; sample[key] = substr(line, 1, 300) }
+      count[key]++; last[key] = t
+    }
+    END {
+      if (n == 0) { print "  (none)"; exit }
+      for (i = 1; i <= n; i++) {
+        k = order[i]
+        printf "  %6dx  %s -> %s  %s\n", count[k], first[k], last[k], k
+        if (k !~ /^(WARN|ERROR) msg=/ || count[k] < 3) printf "           e.g. %s\n", sample[k]
+        if (i >= limit) { printf "  ... and %d more kinds; see the bundle\n", n - i; break }
+      }
+    }'
+}
+
+STAMP=$(date +%Y%m%d-%H%M%S)
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+OUT="$WORK/timeblaster-diagnostics-$STAMP"
+mkdir -p "$OUT"
+REPORT="$OUT/report.txt"
+
+{
+  echo "Timeblaster diagnostics, $(date '+%a %b %d %Y %H:%M %Z'), covering the last $WINDOW"
+
+  section "Versions and uptime"
+  echo "timeblasterd:     $(timeblasterd --version 2>/dev/null | awk '{print $2}')"
+  echo "timeblaster-wifi: $(timeblaster-wifi --version 2>/dev/null | awk '{print $2}')"
+  echo "tbctl:            $(tbctl version 2>/dev/null | head -1 | awk '{print $2}')"
+  echo "firmware staged:  $(cat /usr/local/share/timeblaster/firmware/nano-firmware.version 2>/dev/null || echo none)"
+  echo "system up:        $(uptime -p 2>/dev/null)"
+  echo "boots, last 7 days:"
+  J --list-boots | tail -n +2 | tail -8 | awk '{printf "  %s %s %s  ->  %s %s\n", $3, $4, $5, $8, $9}'
+
+  section "Health"
+  tbctl health 2>&1 || echo "(tbctl could not reach the Timeblaster daemon)"
+
+  section "Nano link"
+  tbctl -json state 2>/dev/null > "$OUT/state.json"
+  if [[ -s "$OUT/state.json" ]]; then
+    python3 - "$OUT/state.json" <<'PY' 2>/dev/null || echo "(state unreadable)"
+import json, sys
+d = json.load(open(sys.argv[1]))
+h = d.get("hardware") or {}
+keys = ["connected", "live", "device", "firmware", "last_message_at", "reconnects",
+        "messages_received", "messages_sent", "dropped_writes", "malformed_frames",
+        "firmware_tx_dropped", "firmware_rx_bytes", "firmware_rx_overflows",
+        "last_reset_reason", "last_error"]
+for k in keys:
+    if k in h:
+        print(f"  {k}: {h[k]}")
+m, s = d.get("media") or {}, d.get("screen") or {}
+print(f"  tv mode: {s.get('mode')}  showing: {(s.get('showing') or {}).get('number')} {(s.get('showing') or {}).get('name')}")
+print(f"  ersatztv reachable: {m.get('ersatztv_reachable')}  channels: {m.get('channel_count')}  player alive: {m.get('player_alive')}")
+a = d.get("alarms") or {}
+print(f"  alarms: {a.get('enabled_count')} enabled; next: {(a.get('next') or {}).get('at')}; ringing: {bool(a.get('active'))}")
+PY
+  else
+    echo "  (the daemon is not answering)"
+  fi
+
+  section "Services"
+  for u in timeblaster timeblaster-wifi ersatztv timeblaster-splash; do
+    printf '  %-20s %-10s restarts=%-4s since %s\n' "$u" \
+      "$(systemctl is-active "$u" 2>/dev/null)" \
+      "$(systemctl show -p NRestarts --value "$u" 2>/dev/null)" \
+      "$(systemctl show -p ActiveEnterTimestamp --value "$u" 2>/dev/null)"
+  done
+
+  section "System"
+  df -h / 2>/dev/null | tail -1 | awk '{print "  disk: " $3 " used of " $2 " (" $5 "), " $4 " free"}'
+  free -m 2>/dev/null | awk '/^Mem:/ {print "  memory: " $3 " MB used of " $2 " MB, " $7 " MB available"}'
+  echo "  temperature: $(vcgencmd measure_temp 2>/dev/null | cut -d= -f2)"
+  echo "  power/throttling: $(vcgencmd get_throttled 2>/dev/null | cut -d= -f2)  (0x0 = never under-voltage or throttled since boot)"
+  echo "  load: $(cut -d' ' -f1-3 /proc/loadavg)"
+
+  section "Network"
+  nmcli -t -f DEVICE,STATE,CONNECTION device status 2>/dev/null | grep -E '^wlan|^eth' | sed 's/^/  /'
+  echo "  addresses: $(hostname -I 2>/dev/null)"
+  echo "  internet: $(curl -s -o /dev/null -w '%{http_code}' -m 5 https://github.com 2>/dev/null | sed 's/^200$/reachable/;s/^000$/NOT reachable/')"
+  echo "  remote access (Pi Connect): $(curl -s -m 3 http://127.0.0.1:8080/api/settings 2>/dev/null | python3 -c 'import json,sys; print("on" if json.load(sys.stdin).get("remote_access_enabled") else "off")' 2>/dev/null)"
+
+  section "Timeblaster warnings and errors, last $WINDOW"
+  problems timeblaster 'level=(WARN|ERROR)' 30
+
+  section "Network helper warnings and errors, last $WINDOW"
+  problems timeblaster-wifi 'level=(WARN|ERROR)' 15
+
+  section "ErsatzTV errors, last $WINDOW"
+  problems ersatztv '\[[0-9:]+ (ERR|FTL)\]' 12
+
+  section "Kernel: USB, power and storage trouble, last $WINDOW"
+  J -k --since "$SINCE" -o short-iso | grep -i -E 'usb .*(disconnect|reset|error)|under-?voltage|voltage|mmc.*error|I/O error|oom|thrott' | tail -15 | sed 's/^/  /'
+  echo "  (end of kernel lines)"
+
+  section "Bundle"
+  echo "  Full logs saved to /var/tmp/timeblaster-diagnostics-$STAMP.tar.gz"
+  echo "  To share this report: select everything from the first line down to here, copy, and paste it."
+} 2>&1 | tee "$REPORT"
+
+# --- The full bundle ------------------------------------------------------------
+
+J -u timeblaster      --since "$SINCE" -o short-iso-precise > "$OUT/timeblaster.log"
+J -u timeblaster-wifi --since "$SINCE" -o short-iso-precise > "$OUT/timeblaster-wifi.log"
+J -u ersatztv         --since "$SINCE" -o short-iso-precise > "$OUT/ersatztv.log"
+J -u timeblaster-splash -u timeblaster-splash-animate --since "-7days" -o short-iso-precise > "$OUT/splash.log"
+J -k                  --since "$SINCE" -o short-iso-precise > "$OUT/kernel.log"
+J --list-boots > "$OUT/boots.txt"
+tbctl -json health > "$OUT/health.json" 2>/dev/null
+systemctl status timeblaster timeblaster-wifi ersatztv --no-pager > "$OUT/services.txt" 2>&1
+# The configuration, with anything that looks like a secret blanked.
+sed -E 's/^([[:space:]]*[A-Za-z_]*(pass|secret|token|key)[A-Za-z_]*[[:space:]]*=).*/\1 "(removed)"/I' \
+  /etc/timeblaster/timeblaster.toml > "$OUT/timeblaster.toml" 2>/dev/null
+ls -la /usr/local/bin/timeblaster* /usr/local/bin/tbctl /usr/local/share/timeblaster/firmware > "$OUT/installed.txt" 2>&1
+
+BUNDLE="/var/tmp/timeblaster-diagnostics-$STAMP.tar.gz"
+tar -czf "$BUNDLE" -C "$WORK" "timeblaster-diagnostics-$STAMP"
+chmod 0644 "$BUNDLE" 2>/dev/null
+# Keep the last five.
+ls -1t /var/tmp/timeblaster-diagnostics-*.tar.gz 2>/dev/null | tail -n +6 | xargs -r rm -f

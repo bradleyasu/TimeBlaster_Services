@@ -323,6 +323,7 @@ release: verify-synced build-pi ## Publish this commit as a GitHub Release for r
 	    $(BIN_DIR)/$(PI_GOOS)-$(PI_GOARCH)/timeblaster-wifi \
 	    $(BIN_DIR)/$(PI_GOOS)-$(PI_GOARCH)/tbctl \
 	    scripts/timeblaster-splash scripts/tbdisplay.py scripts/timeblaster-update.sh \
+	    scripts/timeblaster-diagnose \
 	    deploy/firmware/nano-firmware.bin deploy/firmware/nano-firmware.version \
 	    $(RELEASE_DIR)/
 	@cd $(RELEASE_DIR) && shasum -a 256 * > SHA256SUMS

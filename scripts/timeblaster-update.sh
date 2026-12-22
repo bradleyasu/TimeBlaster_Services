@@ -15,7 +15,8 @@
 #   3. installs timeblasterd, timeblaster-wifi and tbctl together (they must
 #      always match -- an old helper once refused to start after a config
 #      change, and took the power button and Wi-Fi setup with it), the boot
-#      screen script, and the Nano firmware image, which is only staged: the
+#      screen script, the timeblaster-diagnose report tool, and the Nano
+#      firmware image, which is only staged: the
 #      firmware never installs itself, it waits for the app's button;
 #   4. restarts the Timeblaster's services and waits for `tbctl health` to say
 #      OK. If it does not within 90 seconds, it puts the saved programs back,
