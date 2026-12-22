@@ -230,7 +230,8 @@ PY
     sqlite3 -readonly "file:$ETV_DB?mode=ro" "select '    ch ' || ch.Number || ' ' || ch.Name || ': ' || max(pi.Finish) from PlayoutItem pi join Playout p on p.Id=pi.PlayoutId join Channel ch on ch.Id=p.ChannelId group by ch.Number order by ch.Number;" 2>/dev/null | cut -c1-60
   fi
   echo "  recent channel and mode changes:"
-  grep -E 'msg="(channel change|television mode changed|ambience channel|no channel selected)' "$OUT/journal-all.log" | tidy | tail -12 | sed 's/^/    /'
+  # "ambience channels" (plural) is a folder scan at startup, not a change.
+  grep -E 'msg="(channel change|television mode changed|ambience channel"|ambience channel chosen|no channel selected|Wi-Fi button tapped; showing the standby)' "$OUT/journal-all.log" | tidy | tail -12 | sed 's/^/    /'
 
   section "Clock and controls"
   timedatectl 2>/dev/null | grep -E 'Local time|Time zone|synchronized|NTP service' | sed 's/^ */  /'
@@ -248,7 +249,10 @@ r2 = lambda v: round(v, 2) if isinstance(v, (int, float)) else v
 print(f"  knobs (0-1): channel {r2(i.get('channel_knob'))}  mode {r2(i.get('mode_knob'))}  audio {r2(i.get('audio_knob'))}  volume {r2(i.get('volume_knob'))}  raw {i.get('raw')}")
 PY
   echo "  recent button presses and mode turns:"
-  grep -E 'msg="(button action|mode knob turned|audio knob selected band|Wi-Fi button tapped)' "$OUT/journal-all.log" | tidy | tail -12 | sed 's/^/    /'
+  # Only what a person did. The knobs' positions are also logged whenever the
+  # Nano reconnects ("...knob selected band"), which is not someone turning one.
+  grep -E 'msg="(button action|button hold threshold reached|mode knob turned|Wi-Fi button tapped|big red button pressed)' "$OUT/journal-all.log" | tidy | tail -12 | sed 's/^/    /'
+  echo "    (end of presses)"
 
   section "Settings"
   python3 - "$OUT/settings.json" <<'PY' 2>/dev/null || echo "  (the companion app is not answering)"
