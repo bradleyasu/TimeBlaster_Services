@@ -104,33 +104,10 @@ checks health. Run it again to step back further, up to the three updates kept.
 
 ## Diagnosing a problem
 
-In the Pi Connect terminal:
-
-```sh
-timeblaster-diagnose          # the last 24 hours
-timeblaster-diagnose 3d       # or any window: 30m, 6h, 3d, 7d
-```
-
-It asks for the sudo password, then prints a report sized to copy out of the
-browser terminal in one go: versions, health, the Nano link (including its
-receive counts and why it last restarted), the services and how often they have
-restarted, disk, memory, temperature and power, the network, and every warning
-and error in the window -- **grouped**, one line per kind of message with how
-many times it appeared and when it was first and last seen. (A single fault
-logged 215,953 identical warnings in Dec 2026; grouped, that is one line.)
-
-**To get help with it:** select the whole report, from its first line to the
-"To share this report" line at the end, copy it, and paste it into the
-conversation. That is usually enough to find the problem.
-
-It also saves a full bundle -- complete logs for the window, state, the
-configuration with secrets blanked -- to
-`/var/tmp/timeblaster-diagnostics-<time>.tar.gz` (the last five are kept). The
-Pi Connect terminal cannot hand a file to your Mac, so the bundle is for the
-next step when the report is not enough: ask for specific lines from it, e.g.
-`tar -xzOf /var/tmp/timeblaster-diagnostics-*.tar.gz --wildcards '*/timeblaster.log' | grep -i nano | tail -50`.
-
-The tool only reads; it changes nothing on the Timeblaster.
+Run `timeblaster-diagnose` in the Pi Connect terminal and paste its report into
+the conversation. How to run it, how to read it, where to look for each kind of
+complaint, follow-up commands and known quirks are all in
+[diagnosing.md](diagnosing.md).
 
 ## Checking on it without updating
 

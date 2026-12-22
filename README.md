@@ -96,6 +96,7 @@ Full detail in [docs/installation.md](docs/installation.md).
 | [architecture.md](docs/architecture.md) | The design of record: layout, components, interfaces, services, data model, protocol, hardware, audio routing, installation strategy |
 | [installation.md](docs/installation.md) | Installing, upgrading, backing up, restoring, factory reset |
 | [remote-updates.md](docs/remote-updates.md) | Checking on and updating a Timeblaster in someone else's home, through Raspberry Pi Connect and GitHub Releases |
+| [diagnosing.md](docs/diagnosing.md) | Finding out what is wrong with a Timeblaster you can only reach through Raspberry Pi Connect: the diagnostics report, where to look for each complaint, follow-up commands, known quirks |
 | [configuration.md](docs/configuration.md) | Every configuration key and when to change it |
 | [hardware.md](docs/hardware.md) | Bill of materials, wiring, pinout, calibration, flashing the firmware |
 | [serial-protocol.md](docs/serial-protocol.md) | The TB1 wire format and the Pi/Nano responsibility split |
