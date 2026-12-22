@@ -170,6 +170,15 @@ type Link struct {
 	// the Nano. It gates the lifecycle notifications, so an open port that never
 	// answers is not announced as a working link.
 	sessionLive atomic.Bool
+	// writeStarted is when the write now in progress began, in Unix
+	// nanoseconds, or zero when none is. A write that never returns means the
+	// Nano has stopped taking USB input; see writeStallTimeout.
+	writeStarted atomic.Int64
+	// recovery resets the Nano's USB connection when a write is stuck; nil
+	// means there is no way to, and the session is only restarted. Guarded by
+	// mu, as is lastRecovery, the last time it was used.
+	recovery     RecoveryHook
+	lastRecovery time.Time
 
 	// mute tracks a run of sessions in which the Nano said nothing, to keep a
 	// permanently wedged board from filling the journal. Run's goroutine owns it.
@@ -203,7 +212,29 @@ type Deps struct {
 	// ClockSync reports whether the system clock is trustworthy yet. Nil trusts
 	// it unconditionally.
 	ClockSync system.ClockSync
+	// Recovery resets the Nano's USB connection when writes to it are stuck.
+	// Nil restarts the session only.
+	Recovery RecoveryHook
 }
+
+// RecoveryHook resets the Nano's USB connection: the equivalent of unplugging
+// it and plugging it back in, which is what clears a Nano that has stopped
+// taking input over USB while still sending.
+type RecoveryHook interface {
+	ResetNano(ctx context.Context) error
+}
+
+// writeStallTimeout is how long one write to the Nano may take before the
+// link counts it as stuck. A frame is tens of bytes; a healthy write returns
+// in microseconds.
+const writeStallTimeout = 5 * time.Second
+
+// recoveryInterval is the least time between USB resets, so a Nano that
+// cannot be cleared is not reset in a tight loop.
+const recoveryInterval = 2 * time.Minute
+
+// errWriteStalled ends a session whose writes to the Nano are stuck.
+var errWriteStalled = errors.New("hardware: a write to the Nano has not finished; the Nano has stopped taking input")
 
 // NewLink builds a link. Call Run to start the connect/reconnect loop.
 func NewLink(cfg Config, d Deps) *Link {
@@ -224,6 +255,7 @@ func NewLink(cfg Config, d Deps) *Link {
 		observer:  d.Observer,
 		lifecycle: d.Lifecycle,
 		shutdown:  d.Shutdown,
+		recovery:  d.Recovery,
 		clockSync: d.ClockSync,
 		clock24h:  cfg.Clock24h,
 		outbound:  make(chan protocol.Message, cfg.WriteQueueSize),
@@ -234,6 +266,13 @@ func NewLink(cfg Config, d Deps) *Link {
 func (l *Link) SetObserver(o Observer) {
 	l.mu.Lock()
 	l.observer = o
+	l.mu.Unlock()
+}
+
+// SetRecovery installs the USB recovery hook after construction.
+func (l *Link) SetRecovery(h RecoveryHook) {
+	l.mu.Lock()
+	l.recovery = h
 	l.mu.Unlock()
 }
 
@@ -505,10 +544,49 @@ func (l *Link) session(ctx context.Context, t serialport.Transport, device strin
 
 	err := l.supervise(sessionCtx, readErr, lastRx, device)
 	cancel()
+	if errors.Is(err, errWriteStalled) {
+		l.recoverStuckNano()
+	}
 	// Closing the transport is what unblocks a reader parked in Read.
 	_ = t.Close()
-	wg.Wait()
+	// A writer stuck inside the kernel's write may not come back even then --
+	// that is the very fault a stall is -- so it is waited for only briefly.
+	// The USB reset above normally frees it; if not, it is left behind rather
+	// than allowed to hang the reconnect, and so the Nano, forever.
+	done := make(chan struct{})
+	go func() { wg.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		l.log.Warn("a write to the Nano is still stuck after closing the port; reconnecting without it")
+	}
 	return err
+}
+
+// recoverStuckNano resets the Nano's USB connection after a stuck write, at
+// most once per recoveryInterval.
+func (l *Link) recoverStuckNano() {
+	l.mu.Lock()
+	hook := l.recovery
+	recent := !l.lastRecovery.IsZero() && l.clock.Since(l.lastRecovery) < recoveryInterval
+	if hook != nil && !recent {
+		l.lastRecovery = l.clock.Now()
+	}
+	l.mu.Unlock()
+	switch {
+	case hook == nil:
+		l.log.Error("the Nano has stopped taking input and cannot be reset from here; reconnecting")
+		return
+	case recent:
+		l.log.Error("the Nano has stopped taking input again; reconnecting, and resetting it again later")
+		return
+	}
+	l.log.Error("the Nano has stopped taking input; resetting its USB connection")
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	if err := hook.ResetNano(ctx); err != nil {
+		l.log.Error("could not reset the Nano's USB connection", "error", err)
+	}
 }
 
 // How loudly to report a Nano that opens but never speaks.
@@ -593,6 +671,10 @@ func (l *Link) supervise(ctx context.Context, readErr <-chan error, lastRx <-cha
 			syncTimer.Reset(l.cfg.TimeSyncInterval)
 
 		case <-beatTimer.C():
+			if started := l.writeStarted.Load(); started != 0 &&
+				l.clock.Since(time.Unix(0, started)) > writeStallTimeout {
+				return errWriteStalled
+			}
 			if l.cfg.HeartbeatTimeout > 0 && l.clock.Since(last) > l.cfg.HeartbeatTimeout {
 				return fmt.Errorf("hardware: no message from the Nano for %s",
 					l.clock.Since(last).Round(time.Second))
@@ -738,7 +820,10 @@ func (l *Link) writeLoop(ctx context.Context, t serialport.Transport) {
 		case <-ctx.Done():
 			return
 		case msg := <-l.outbound:
-			if _, err := t.Write(protocol.Encode(msg)); err != nil {
+			l.writeStarted.Store(l.clock.Now().UnixNano())
+			_, err := t.Write(protocol.Encode(msg))
+			l.writeStarted.Store(0)
+			if err != nil {
 				// The read loop will notice the same failure and end the session;
 				// there is no need to escalate from here.
 				l.log.Debug("write to the Nano failed", "type", msg.Type, "error", err)

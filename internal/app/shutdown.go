@@ -116,3 +116,15 @@ func (a *App) answerShutdown(accepted bool, reason string) {
 		a.log.Warn("could not answer the shutdown request", "error", err)
 	}
 }
+
+// nanoRecovery resets the Nano's USB connection through the privileged
+// helper, for the link to use when the Nano stops taking input. The helper is
+// looked up when needed: the link is built before the helper's client.
+type nanoRecovery struct{ a *App }
+
+func (r nanoRecovery) ResetNano(ctx context.Context) error {
+	if r.a.wifi == nil {
+		return web.ErrNoHelper
+	}
+	return r.a.wifi.ResetNano(ctx)
+}

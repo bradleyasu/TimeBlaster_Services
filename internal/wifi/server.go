@@ -215,6 +215,12 @@ func (s *Server) handle(ctx context.Context, req Request) Response {
 		}
 		return Response{OK: true}
 
+	case OpResetNano:
+		if err := s.ResetNano(ctx); err != nil {
+			return errorResponse(err)
+		}
+		return Response{OK: true}
+
 	case OpReboot:
 		if err := s.Reboot(ctx); err != nil {
 			return errorResponse(err)

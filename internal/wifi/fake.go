@@ -85,6 +85,14 @@ func (f *FakeManager) PowerOff(ctx context.Context) error {
 	return f.Err
 }
 
+// ResetNano records the request. It resets nothing.
+func (f *FakeManager) ResetNano(context.Context) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, "reset_nano")
+	return f.Err
+}
+
 // Reboot records the request. It reboots nothing.
 func (f *FakeManager) Reboot(context.Context) error {
 	f.mu.Lock()

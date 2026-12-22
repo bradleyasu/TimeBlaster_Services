@@ -63,6 +63,9 @@ const (
 	// OpReboot restarts the whole system. Like OpPowerOff it takes no
 	// arguments.
 	OpReboot Op = "reboot"
+	// OpResetNano resets the Nano's USB connection. It takes no arguments:
+	// the device is the Nano's configured USB ID.
+	OpResetNano Op = "reset_nano"
 )
 
 // Request is one RPC call.
@@ -182,7 +185,7 @@ func (r Request) Validate() error {
 	}
 	switch r.Op {
 	case OpStatus, OpEnterSetup, OpExitSetup, OpScan, OpPing,
-		OpRemoteStatus, OpRemoteOn, OpRemoteOff, OpPowerOff, OpReboot, OpFlashNano, OpRestartServices:
+		OpRemoteStatus, OpRemoteOn, OpRemoteOff, OpPowerOff, OpReboot, OpFlashNano, OpRestartServices, OpResetNano:
 		return nil
 	case OpConnect:
 		return ValidateCredentials(r.SSID, r.Passphrase)

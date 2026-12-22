@@ -495,6 +495,7 @@ func (a *App) initHardware(deps Deps) {
 	a.link = hardware.NewLink(linkCfg, hardware.Deps{
 		Opener: opener, Clock: a.clock, Logger: a.log.With("component", "nano"),
 		Observer: a.router, Lifecycle: a, Shutdown: a, ClockSync: clockSync,
+		Recovery: nanoRecovery{a},
 	})
 	a.nano = a.link
 	a.fwPort = a.link
