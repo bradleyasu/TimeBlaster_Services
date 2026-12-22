@@ -307,3 +307,28 @@ firmware: ## Print how to build and upload the Nano firmware
 	@printf '  make firmware-test\n\n'
 	@printf 'See docs/hardware.md for wiring and firmware/timeblaster-nano/README.md\n'
 	@printf 'for why the display driver must not be edited in place.\n\n'
+
+# --- Remote updates ------------------------------------------------------------
+#
+# A Timeblaster you cannot SSH to updates itself from a GitHub Release, through
+# the Raspberry Pi Connect terminal. See docs/remote-updates.md.
+
+RELEASE_DIR := $(BIN_DIR)/release
+RELEASE_TAG ?= v$(shell date +%Y%m%d)-$(shell git rev-parse --short HEAD)
+
+.PHONY: release
+release: verify-synced build-pi ## Publish this commit as a GitHub Release for remote updates
+	@rm -rf $(RELEASE_DIR) && mkdir -p $(RELEASE_DIR)
+	@cp $(BIN_DIR)/$(PI_GOOS)-$(PI_GOARCH)/timeblasterd \
+	    $(BIN_DIR)/$(PI_GOOS)-$(PI_GOARCH)/timeblaster-wifi \
+	    $(BIN_DIR)/$(PI_GOOS)-$(PI_GOARCH)/tbctl \
+	    scripts/timeblaster-splash scripts/tbdisplay.py scripts/timeblaster-update.sh \
+	    deploy/firmware/nano-firmware.bin deploy/firmware/nano-firmware.version \
+	    $(RELEASE_DIR)/
+	@cd $(RELEASE_DIR) && shasum -a 256 * > SHA256SUMS
+	@gh release create $(RELEASE_TAG) $(RELEASE_DIR)/* \
+	    --target "$$(git rev-parse HEAD)" \
+	    --title "Timeblaster $(RELEASE_TAG)" \
+	    --notes "Built from $$(git rev-parse --short HEAD). Install from the Pi Connect terminal; see docs/remote-updates.md."
+	@printf '\nPublished %s. Paste this into the Timeblaster'"'"'s Pi Connect terminal:\n\n' "$(RELEASE_TAG)"
+	@printf '  curl -fsSLO https://github.com/bradleyasu/TimeBlaster_Services/releases/download/%s/timeblaster-update.sh && sudo bash timeblaster-update.sh %s\n\n' "$(RELEASE_TAG)" "$(RELEASE_TAG)"
