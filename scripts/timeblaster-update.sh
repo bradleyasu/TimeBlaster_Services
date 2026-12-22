@@ -92,7 +92,7 @@ restore() {
 if [[ "${1:-}" == "--rollback" ]]; then
   last=$(ls -1d "$BACKUPS"/*/ 2>/dev/null | sort | tail -1 || true)
   [[ -n "$last" ]] || fail "there is no backup to roll back to"
-  say "Rolling back to the programs saved before $(cat "$last/release" 2>/dev/null || echo 'the last update')"
+  say "Rolling back to $(cat "$last/release" 2>/dev/null || echo 'the version before the last update')"
   restore "$last"
   if restart_and_check; then
     say "Rolled back. The Timeblaster is healthy."
