@@ -51,6 +51,14 @@ void protocolSendPing(uint32_t now, const char* version);
 // in every PING, so a transmit path that is quietly discarding everything is
 // visible from the Pi instead of only at the device.
 uint32_t protocolDroppedFrames();
+// Receive diagnostics: bytes read from the Pi, and receive-buffer overflows
+// the USB stack has reported. Both ride along in every PING.
+uint32_t protocolRxBytes();
+uint32_t protocolRxOverflows();
+void protocolNoteRxOverflow();
+// protocolRxStalled reports a receive path that has gone dead: the Pi has the
+// port open, which it only does to talk, yet nothing has arrived for silentMs.
+bool protocolRxStalled(uint32_t now, uint32_t lastRxMs, bool hostOpen, uint32_t silentMs);
 
 // protocolLastTxOkMs is millis() at the last frame actually written, or zero if
 // nothing has been sent yet.

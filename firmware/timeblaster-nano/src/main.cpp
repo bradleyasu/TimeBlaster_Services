@@ -89,6 +89,30 @@ static const uint32_t TX_RECOVERY_MAGIC = 0x7B5A11ED;
 RTC_NOINIT_ATTR static uint32_t txRecoveries;
 RTC_NOINIT_ATTR static uint32_t txRecoveryMagic;
 
+// --- Receive recovery -------------------------------------------------------
+//
+// The mirror image: on Dec 11 2026 the USB CDC receive path died while
+// transmit kept working. The Pi had the port open and answered every PING, and
+// none of it arrived -- for ten days, until a USB reset from the Pi cleared it.
+// No display text, no time sync, no shutdown answer got through meanwhile.
+//
+// The Nano can tell: the port is open, which the Pi only keeps open to talk to
+// it, yet nothing has arrived in RX_STALL_MS against PONGs every two seconds. A
+// restart re-enumerates USB, the cure that worked, and the Pi resends
+// everything on the HELLO that follows. The Pi also resets the Nano's USB from
+// its side within seconds of a stuck write; this is the backstop for when it
+// cannot.
+static const uint32_t RX_STALL_MS = 120000;
+// Capped, like the transmit recovery, so a fault a restart cannot fix -- or a
+// daemon wedged with the port open -- becomes a quiet link, not a display
+// blinking every two minutes all night.
+static const uint32_t MAX_RX_RECOVERIES = 3;
+static const uint32_t RX_RECOVERY_MAGIC = 0x52C0FFEE;
+RTC_NOINIT_ATTR static uint32_t rxRecoveries;
+RTC_NOINIT_ATTR static uint32_t rxRecoveryMagic;
+// Set when this boot's restart was a receive recovery, so HELLO can say so.
+static bool restartedForRx = false;
+
 // --- Local clock ------------------------------------------------------------
 //
 // The Pi is the authoritative clock, but it only syncs once a minute. Between
@@ -200,6 +224,22 @@ static void handleMessage(const Message& msg) {
   // messages this firmware predates without provoking a stream of NAKs.
 }
 
+// resetReasonName names why this boot happened, for HELLO.
+static const char* resetReasonName() {
+  if (restartedForRx) return "rx-recovery";
+  if (txRecoveries > 0 && esp_reset_reason() == ESP_RST_SW) return "tx-recovery";
+  switch (esp_reset_reason()) {
+    case ESP_RST_POWERON:  return "power-on";
+    case ESP_RST_SW:       return "software";
+    case ESP_RST_PANIC:    return "crash";
+    case ESP_RST_INT_WDT:
+    case ESP_RST_TASK_WDT:
+    case ESP_RST_WDT:      return "watchdog";
+    case ESP_RST_BROWNOUT: return "brownout";
+    default:               return "other";
+  }
+}
+
 // --- Setup and loop ---------------------------------------------------------
 
 void setup() {
@@ -210,8 +250,20 @@ void setup() {
     txRecoveries = 0;
     txRecoveryMagic = TX_RECOVERY_MAGIC;
   }
+  if (esp_reset_reason() != ESP_RST_SW || rxRecoveryMagic != RX_RECOVERY_MAGIC) {
+    rxRecoveries = 0;
+    rxRecoveryMagic = RX_RECOVERY_MAGIC;
+  } else if (rxRecoveries > 0) {
+    restartedForRx = true;
+  }
 
   Serial.begin(SERIAL_BAUD);
+#if ARDUINO_USB_CDC_ON_BOOT && !ARDUINO_USB_MODE
+  // The USB stack reports a full receive buffer as an event and otherwise
+  // drops the bytes silently. Counted, it reaches the Pi in every PING.
+  Serial.onEvent(ARDUINO_USB_CDC_RX_OVERFLOW_EVENT,
+                 [](void*, esp_event_base_t, int32_t, void*) { protocolNoteRxOverflow(); });
+#endif
 
   displayInit();
   inputsInit();
@@ -225,7 +277,10 @@ void setup() {
     displayTick();
   }
 
-  protocolSend2("HELLO", FIRMWARE_VERSION, HARDWARE_ID);
+  // Why this boot happened rides along, so the Pi's log can tell a power-on
+  // from a crash, a watchdog, or one of this firmware's own recoveries.
+  String helloArgs[3] = {FIRMWARE_VERSION, HARDWARE_ID, resetReasonName()};
+  protocolSend("HELLO", helloArgs, 3);
 }
 
 void loop() {
@@ -262,6 +317,20 @@ void loop() {
     // Sending has worked steadily since the restart, so the next fault gets a
     // full budget again instead of inheriting an exhausted one.
     txRecoveries = 0;
+  }
+
+  // Spoken to through an open port, but nothing arriving: restart, which
+  // re-enumerates USB.
+  if (protocolRxStalled(now, lastPiContact, (bool)Serial, RX_STALL_MS)) {
+    if (rxRecoveries < MAX_RX_RECOVERIES) {
+      rxRecoveries++;
+      displayTick();
+      ESP.restart();
+    }
+  } else if (rxRecoveries > 0 && lastPiContact != 0 && now - lastPiContact < PI_TIMEOUT_MS &&
+             now > TX_HEALTHY_MS) {
+    // Hearing the Pi steadily again: the next fault gets a full budget.
+    rxRecoveries = 0;
   }
 
   // If the Pi has gone quiet, re-announce ourselves so a restarted daemon picks

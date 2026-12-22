@@ -130,9 +130,17 @@ type Status struct {
 	// reported in every PING. Non-zero means its transmit path is discarding
 	// messages, which is otherwise invisible from this side: a frame that was
 	// never sent looks exactly like one that was never generated.
-	FirmwareTxDropped int64  `json:"firmware_tx_dropped"`
-	DroppedWrites     int64  `json:"dropped_writes"`
-	LastError         string `json:"last_error,omitempty"`
+	FirmwareTxDropped int64 `json:"firmware_tx_dropped"`
+	// FirmwareRxBytes and FirmwareRxOverflows are the Nano's counts of bytes
+	// it has read from this side and of receive-buffer overflows its USB
+	// stack reported. Firmware that predates them reports neither.
+	FirmwareRxBytes     int64 `json:"firmware_rx_bytes"`
+	FirmwareRxOverflows int64 `json:"firmware_rx_overflows"`
+	// LastResetReason is why the Nano last started, from its HELLO: power-on,
+	// crash, watchdog, or one of its own recoveries.
+	LastResetReason string `json:"last_reset_reason,omitempty"`
+	DroppedWrites   int64  `json:"dropped_writes"`
+	LastError       string `json:"last_error,omitempty"`
 	// Paused means the port has been deliberately released -- for a firmware
 	// update -- and the link will not reconnect until it is resumed.
 	Paused bool `json:"paused,omitempty"`
@@ -752,13 +760,27 @@ func (l *Link) dispatch(msg protocol.Message) {
 			l.status.Firmware = version
 			l.mu.Unlock()
 		}
+		// And its receive counts, from firmware new enough to send them.
+		if rxBytes, err := msg.Int64Arg(3); err == nil {
+			overflows, _ := msg.Int64Arg(4)
+			l.noteReceiveCounts(rxBytes, overflows)
+		}
 
 	case protocol.TypeHello:
-		firmware, hardware := msg.Arg(0), msg.Arg(1)
+		firmware, hardware, reason := msg.Arg(0), msg.Arg(1), msg.Arg(2)
 		l.mu.Lock()
 		l.status.Firmware = firmware
+		if reason != "" {
+			l.status.LastResetReason = reason
+		}
 		l.mu.Unlock()
-		l.log.Info("Nano announced itself", "firmware", firmware, "hardware", hardware)
+		switch reason {
+		case "rx-recovery", "tx-recovery", "crash", "watchdog", "brownout":
+			l.log.Warn("Nano announced itself after restarting", "reason", reason,
+				"firmware", firmware, "hardware", hardware)
+		default:
+			l.log.Info("Nano announced itself", "firmware", firmware, "hardware", hardware, "reason", reason)
+		}
 		// A HELLO means the Nano rebooted and has forgotten everything.
 		l.Resync()
 
@@ -1076,6 +1098,20 @@ func (l *Link) noteDroppedFrames(dropped int64) {
 	l.lastTxDropLog = l.clock.Now()
 	l.log.Warn("the Nano is discarding frames it cannot transmit",
 		"total", dropped, "since_last_report", dropped-previous)
+}
+
+// noteReceiveCounts records the Nano's receive counts and reports a receive
+// overflow, the first suspect for the receive path dying as it did in Dec 2026.
+func (l *Link) noteReceiveCounts(rxBytes, overflows int64) {
+	l.mu.Lock()
+	previous := l.status.FirmwareRxOverflows
+	l.status.FirmwareRxBytes = rxBytes
+	l.status.FirmwareRxOverflows = overflows
+	l.mu.Unlock()
+	// A count lower than before is a Nano that restarted and began again.
+	if overflows > previous && previous >= 0 {
+		l.log.Warn("the Nano's USB receive buffer overflowed", "total", overflows, "new", overflows-previous)
+	}
 }
 
 // logDisconnect reports a lost session at a volume that suits how long the

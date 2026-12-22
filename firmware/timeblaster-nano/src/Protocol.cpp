@@ -14,6 +14,13 @@ static uint32_t txDropped = 0;
 // while nothing it sends gets out.
 static uint32_t txLastOkMs = 0;
 
+// Receive diagnostics, reported in every PING. On Dec 11 2026 the receive path
+// went dead for ten days while transmit kept working, and nothing inside the
+// Nano said why. rxBytes stopping while the Pi is known to be sending, or
+// rxOverflows rising, tells the next occurrence apart from the last.
+static uint32_t rxBytes = 0;
+static uint32_t rxOverflows = 0;
+
 uint8_t protocolCRC8(const char* data, size_t len) {
   uint8_t crc = 0;
   for (size_t i = 0; i < len; i++) {
@@ -79,6 +86,12 @@ void protocolSend(const String& type, const String* args, uint8_t argc) {
 
 uint32_t protocolDroppedFrames() { return txDropped; }
 
+uint32_t protocolRxBytes() { return rxBytes; }
+
+uint32_t protocolRxOverflows() { return rxOverflows; }
+
+void protocolNoteRxOverflow() { rxOverflows++; }
+
 uint32_t protocolLastTxOkMs() { return txLastOkMs; }
 
 // msSince is how long ago `then` was, as seen from `now`, and never negative.
@@ -117,6 +130,18 @@ bool protocolTxStalled(uint32_t now, uint32_t lastRxMs,
   return msSince(now, txLastOkMs) > txStallMs;
 }
 
+bool protocolRxStalled(uint32_t now, uint32_t lastRxMs, bool hostOpen, uint32_t silentMs) {
+  // Only with the port open: the Pi opens it and then answers every PING, so
+  // minutes of silence through an open port is a dead receive path. A closed
+  // port is the daemon restarting or the Pi booting, and is left alone.
+  //
+  // lastRxMs is zero until the first message, so a Nano that has never heard
+  // the Pi counts its whole uptime -- a receive path dead from boot is caught
+  // too, once the port has been open long enough.
+  if (!hostOpen) return false;
+  return msSince(now, lastRxMs) > silentMs;
+}
+
 void protocolResetTxHealth(uint32_t now) {
   txLastOkMs = now;
   txDropped = 0;
@@ -135,8 +160,9 @@ void protocolSend2(const String& type, const String& a, const String& b) {
 }
 
 void protocolSendPing(uint32_t now, const char* version) {
-  String args[3] = {String(now), String(protocolDroppedFrames()), String(version)};
-  protocolSend("PING", args, 3);
+  String args[5] = {String(now), String(protocolDroppedFrames()), String(version),
+                    String(rxBytes), String(rxOverflows)};
+  protocolSend("PING", args, 5);
 }
 
 // unescapeField reverses appendEscaped.
@@ -219,6 +245,7 @@ void protocolPoll(void (*handler)(const Message&)) {
 
   while (Serial.available() > 0) {
     char c = (char)Serial.read();
+    rxBytes++;
 
     if (c == PROTOCOL_STX) {
       inFrame = true;

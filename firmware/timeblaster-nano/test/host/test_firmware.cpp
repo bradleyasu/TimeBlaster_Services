@@ -627,6 +627,28 @@ static void testPingCarriesTheVersion() {
         "and the firmware version as its third argument");
 }
 
+static void testRxStallDetection() {
+  section("receive stall detection");
+  // The Dec 2026 fault: the receive path dies while transmit keeps working.
+  // The Pi keeps the port open and answers every PING; nothing arrives.
+  const uint32_t SILENT = 120000;
+
+  check(!protocolRxStalled(200000, 200000 - 2000, true, SILENT),
+        "hearing the Pi every two seconds is not a stall");
+  check(!protocolRxStalled(200000, 200000 - SILENT + 1, true, SILENT),
+        "just inside the limit is not yet a stall");
+  check(protocolRxStalled(200000, 200000 - SILENT - 1, true, SILENT),
+        "silence past the limit through an open port is a stall");
+  check(!protocolRxStalled(200000, 200000 - SILENT - 1, false, SILENT),
+        "a closed port -- the daemon restarting, the Pi booting -- is never a stall");
+  check(protocolRxStalled(SILENT + 1, 0, true, SILENT),
+        "a port open since boot with nothing ever heard is a stall");
+  check(!protocolRxStalled(SILENT - 1, 0, true, SILENT),
+        "but not before the limit has passed");
+  check(!protocolRxStalled(0x00000010u, 0xFFFFFFF0u, true, SILENT),
+        "contact just before millis() wrapped is recent");
+}
+
 static bool sentRequest() {
   return hosttest::serialOut.find("|SHUTDOWN|REQUEST|") != std::string::npos;
 }
@@ -897,6 +919,26 @@ static void feed(const std::string& body) {
   protocolPoll(collect);
 }
 
+static void testPingCarriesReceiveCounts() {
+  section("receive diagnostics");
+  hosttest::reset();
+  received.clear();
+  uint32_t before = protocolRxBytes();
+  const std::string body = "TB1|1|PONG";
+  feed(body);
+  check(protocolRxBytes() > before, "bytes read from the Pi are counted");
+  uint32_t overflows = protocolRxOverflows();
+  protocolNoteRxOverflow();
+  check(protocolRxOverflows() == overflows + 1, "overflows reported by the USB stack are counted");
+
+  hosttest::serialOut.clear();
+  Serial.setWriteRoom(4096);
+  protocolSendPing(5000, "abc1234");
+  std::string want = "|abc1234|" + std::to_string(protocolRxBytes()) + "|" + std::to_string(protocolRxOverflows()) + "|";
+  check(hosttest::serialOut.find(want) != std::string::npos,
+        "a PING carries the receive counts after the version");
+}
+
 static void testFrameDecoding() {
   section("protocol decoding");
 
@@ -1102,6 +1144,7 @@ int main() {
   testFrameEncoding();
   testFullBufferDropsRatherThanBlocks();
   testTxStallDetection();
+  testRxStallDetection();
   testShutdownCountdown();
   testShutdownCancelsOnRelease();
   testShutdownNeverFromAnAlarmPress();
@@ -1112,6 +1155,7 @@ int main() {
   testWiFiButtonCannotArmShutdown();
   testFrameEscaping();
   testPingCarriesTheVersion();
+  testPingCarriesReceiveCounts();
   testFrameDecoding();
   testCorruptFramesAreDropped();
   testPotReporting();

@@ -126,3 +126,17 @@ func TestResetsAreRateLimited(t *testing.T) {
 		t.Errorf("reset %d times, want 2", n)
 	}
 }
+
+func TestLinkRecordsTheNanosReceiveCounts(t *testing.T) {
+	f, nanos := newLinkFixture(t, DefaultConfig(), 1)
+	nano := newNanoSide(t, nanos[0])
+	waitUntil(t, "connection", f.link.Connected)
+	nano.send(protocol.Message{Type: protocol.TypeHello, Args: []string{"abc1234", "nano-esp32", "rx-recovery"}})
+	nano.send(protocol.Message{Type: protocol.TypePing, Args: []string{"5000", "0", "abc1234", "8123", "2"}})
+	waitUntil(t, "the receive counts", func() bool {
+		st := f.link.Status()
+		return st.FirmwareRxBytes == 8123 && st.FirmwareRxOverflows == 2 && st.LastResetReason == "rx-recovery"
+	})
+	// Older firmware sends neither, and that is not an error.
+	nano.send(protocol.Message{Type: protocol.TypePing, Args: []string{"6000", "0", "abc1234"}})
+}
