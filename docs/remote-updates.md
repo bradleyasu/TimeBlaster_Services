@@ -150,6 +150,61 @@ and nothing installs it until someone taps that. The app only works on the
 Timeblaster's home network, so either the person who has it taps the button, or
 it waits until you are there.
 
+## Using ErsatzTV's web page remotely
+
+ErsatzTV's web page (schedules, channels, playouts) is a full JavaScript app on
+port 8409. The Pi Connect terminal is text only and the Timeblaster has no
+desktop to share, so you can't open the page through Pi Connect itself. When you
+need it, open a **temporary tunnel** from the Pi Connect terminal with
+Cloudflare's free "quick tunnel". It needs no account. It gives you a random
+public address for the page, and that address stops working the moment you stop
+the tunnel.
+
+**Know this first: ErsatzTV has no password.** While the tunnel runs, anyone
+with the address can use ErsatzTV. The address is long and random and only lives
+as long as the tunnel, so keep the session short, don't share the address, and
+always stop the tunnel when you're done.
+
+Nothing is installed: the program is downloaded to `/tmp`, run in the
+foreground, and deleted afterwards. Nothing starts it at boot.
+
+### Start it
+
+In the Pi Connect terminal (remote access on, as for an update):
+
+```sh
+curl -fsSL -o /tmp/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-arm64 \
+  && chmod +x /tmp/cloudflared \
+  && /tmp/cloudflared tunnel --no-autoupdate --url http://localhost:8409
+```
+
+After a few seconds it prints a box with an address like
+`https://some-random-words.trycloudflare.com`. Open that in your own browser and
+it's ErsatzTV, as if you were on their Wi-Fi. Leave the terminal open: the
+tunnel lasts as long as that command runs.
+
+### Stop it
+
+Press **Ctrl-C** in the terminal, then remove the program and check that nothing
+is left running:
+
+```sh
+rm -f /tmp/cloudflared; pgrep -a cloudflared || echo "tunnel stopped"
+```
+
+If it prints anything other than `tunnel stopped` (say the browser tab closed
+before you pressed Ctrl-C), run `pkill cloudflared`, then check again.
+
+### While you're in there
+
+- Changes to a schedule only reach the guide after its channel's playout is
+  rebuilt. That's ErsatzTV's usual **Reset Playout** on the Playouts page.
+- Renumbering or deleting channels changes what the channel knob tunes to.
+  Check the TV section of a `timeblaster-diagnose` report afterwards.
+- New shows or movies have to be on the Timeblaster before ErsatzTV can use
+  them, and the tunnel doesn't help with copying large files. Media changes are
+  still an in-person job.
+
 ## Things that cannot be done remotely
 
 - **Wi-Fi changes.** If their Wi-Fi name or password changes, the Timeblaster
